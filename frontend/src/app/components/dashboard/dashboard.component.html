@@ -1,0 +1,73 @@
+<div class="min-h-screen bg-gray-50 flex" *ngIf="currentUser">
+  <!-- Sidebar -->
+  <aside class="w-64 bg-slate-900 text-white hidden md:flex md:flex-col shadow-xl">
+    <div class="h-16 flex items-center px-6 border-b border-slate-800">
+      <div class="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center mr-3">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+      </div>
+      <span class="font-bold text-lg tracking-wide">AttendControl</span>
+    </div>
+    
+    <div class="px-4 py-6 text-xs font-semibold text-slate-400 uppercase tracking-wider">Navegación</div>
+    
+    <nav class="flex-1 px-4 space-y-4">
+      <!-- Módulo Principal -->
+      <div>
+        <a routerLink="/dashboard/home" routerLinkActive="bg-blue-600 text-white" [routerLinkActiveOptions]="{exact: true}" class="flex items-center px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
+          <svg class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+          Panel Principal
+        </a>
+      </div>
+
+      <!-- Módulo Seguridad -->
+      <div>
+        <div class="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center">
+          <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+          Seguridad
+        </div>
+        <div class="space-y-1 mt-1 pl-4 border-l border-slate-700 ml-6">
+          <a routerLink="/dashboard/users" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
+            Usuarios
+          </a>
+          <a routerLink="/dashboard/roles" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
+            Roles
+          </a>
+          <a routerLink="/dashboard/sedes" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
+            Sedes
+          </a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800">
+      <button (click)="logout()" class="flex items-center w-full px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-red-400 rounded-lg transition-colors group">
+        <svg class="w-5 h-5 mr-3 text-slate-400 group-hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+        Cerrar Sesión
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
+    <!-- Top Header -->
+    <header class="bg-white h-16 border-b border-gray-200 flex items-center justify-between px-6 lg:px-10 z-10">
+      <div class="flex items-center">
+        <h1 class="text-xl font-bold text-gray-800">Panel Principal</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <div class="text-right hidden sm:block">
+          <p class="text-sm font-semibold text-gray-900">{{ currentUser.username }}</p>
+          <p class="text-xs text-gray-500">{{ currentUser.roles.join(', ') }}</p>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200 uppercase">
+          {{ currentUser.username.charAt(0) }}
+        </div>
+      </div>
+    </header>
+
+    <!-- Content Area -->
+    <div class="flex-1 overflow-auto p-6 lg:p-10">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+</div>

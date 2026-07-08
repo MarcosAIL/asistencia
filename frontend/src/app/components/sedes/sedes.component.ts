@@ -1,0 +1,126 @@
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+
+@Component({
+  selector: 'app-sedes',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './sedes.component.html',
+  styleUrl: './sedes.component.css'
+})
+export class SedesComponent {
+  sedes: any[] = [];
+  loading = true;
+  error = '';
+  
+  showModal = false;
+  isEditMode = false;
+  editingSedeId: number | null = null;
+  
+  nuevaSede = {
+    nombre: '',
+    ciudad: '',
+    provincia: '',
+    direccion: ''
+  };
+
+  provinciasSanMartin = [
+    'Moyobamba',
+    'Rioja',
+    'Lamas',
+    'San Martín',
+    'El Dorado',
+    'Picota',
+    'Bellavista',
+    'Huallaga',
+    'Mariscal Cáceres',
+    'Tocache'
+  ];
+
+  constructor(private http: HttpClient) {}
+
+  ngOnInit(): void {
+    this.fetchSedes();
+  }
+
+  fetchSedes(): void {
+    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+      next: (data) => {
+        this.sedes = data;
+        this.loading = false;
+      },
+      error: (err) => {
+        this.error = 'No se pudieron cargar las sedes.';
+        this.loading = false;
+      }
+    });
+  }
+
+  openModal(sede?: any): void {
+    if (sede) {
+      this.isEditMode = true;
+      this.editingSedeId = sede.id;
+      this.nuevaSede = {
+        nombre: sede.nombre,
+        ciudad: sede.ciudad || '',
+        provincia: sede.provincia || '',
+        direccion: sede.direccion || ''
+      };
+    } else {
+      this.isEditMode = false;
+      this.editingSedeId = null;
+      this.nuevaSede = {
+        nombre: '',
+        ciudad: '',
+        provincia: '',
+        direccion: ''
+      };
+    }
+    this.showModal = true;
+  }
+
+  closeModal(): void {
+    this.showModal = false;
+  }
+
+  saveSede(): void {
+    if (!this.nuevaSede.nombre) return;
+    
+    if (this.isEditMode && this.editingSedeId) {
+      this.http.put(`http://localhost:8080/api/sedes/${this.editingSedeId}`, this.nuevaSede, { responseType: 'text' }).subscribe({
+        next: (msg) => {
+          this.closeModal();
+          this.fetchSedes();
+        },
+        error: (err) => {
+          alert('Error al actualizar la sede');
+        }
+      });
+    } else {
+      this.http.post('http://localhost:8080/api/sedes', this.nuevaSede, { responseType: 'text' }).subscribe({
+        next: (msg) => {
+          this.closeModal();
+          this.fetchSedes();
+        },
+        error: (err) => {
+          alert('Error al guardar la sede');
+        }
+      });
+    }
+  }
+
+  deleteSede(sede: any): void {
+    if (confirm(`¿Estás seguro de que deseas eliminar la sede ${sede.nombre}?`)) {
+      this.http.delete(`http://localhost:8080/api/sedes/${sede.id}`, { responseType: 'text' }).subscribe({
+        next: () => {
+          this.fetchSedes();
+        },
+        error: (err) => {
+          alert('Error al eliminar la sede');
+        }
+      });
+    }
+  }
+}

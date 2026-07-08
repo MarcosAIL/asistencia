@@ -1,0 +1,39 @@
+package com.asistencia.backend.models;
+
+import jakarta.persistence.*;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+@Entity
+@Table(name = "asistencias")
+@Data
+@NoArgsConstructor
+public class Asistencia {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
+
+    @Column(nullable = false)
+    private LocalDate fecha;
+
+    private LocalTime horaEntrada;
+    private LocalTime horaSalida;
+
+    private Double latitudEntrada;
+    private Double longitudEntrada;
+    
+    private Double latitudSalida;
+    private Double longitudSalida;
+
+    @Column(length = 50)
+    private String estado; // PUNTUAL, TARDANZA, FALTA, INCOMPLETO, JUSTIFICADO
+
+    @Column(length = 255)
+    private String motivoJustificacion;
+}

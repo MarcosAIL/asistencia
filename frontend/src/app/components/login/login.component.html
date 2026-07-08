@@ -1,0 +1,55 @@
+<div class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-md w-full space-y-8 bg-white p-10 rounded-xl shadow-lg border border-gray-100">
+    <div>
+      <div class="flex justify-center">
+        <div class="h-12 w-12 bg-blue-600 rounded-lg flex items-center justify-center shadow-md">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        </div>
+      </div>
+      <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900 tracking-tight">
+        ATTENDCONTROL
+      </h2>
+      <p class="mt-2 text-center text-sm text-gray-600">
+        Inicia sesión para acceder al sistema
+      </p>
+    </div>
+    
+    <form class="mt-8 space-y-6" name="form" (ngSubmit)="f.form.valid && onSubmit()" #f="ngForm" novalidate>
+      <div class="rounded-md shadow-sm space-y-4">
+        <div>
+          <label for="username" class="block text-sm font-medium text-gray-700">Usuario</label>
+          <input id="username" name="username" type="text" autocomplete="username" required [(ngModel)]="form.username" #username="ngModel"
+            class="appearance-none rounded-lg relative block w-full px-3 py-3 mt-1 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm transition duration-150 ease-in-out"
+            placeholder="Ingrese su nombre de usuario">
+          <div *ngIf="f.submitted && username.errors" class="text-red-500 text-xs mt-1">
+            <div *ngIf="username.errors['required']">El usuario es requerido</div>
+          </div>
+        </div>
+        <div>
+          <label for="password" class="block text-sm font-medium text-gray-700">Contraseña</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required [(ngModel)]="form.password" #password="ngModel"
+            class="appearance-none rounded-lg relative block w-full px-3 py-3 mt-1 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm transition duration-150 ease-in-out"
+            placeholder="••••••••">
+          <div *ngIf="f.submitted && password.errors" class="text-red-500 text-xs mt-1">
+            <div *ngIf="password.errors['required']">La contraseña es requerida</div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="isLoginFailed" class="p-3 rounded-lg bg-red-50 text-red-600 border border-red-100 text-sm flex items-center">
+        <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+        {{ errorMessage }}
+      </div>
+
+      <div>
+        <button type="submit"
+          class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out shadow-md">
+          Ingresar
+        </button>
+      </div>
+    </form>
+    <div class="mt-6 text-center text-xs text-gray-400">
+      &copy; 2026 AttendControl Corp.
+    </div>
+  </div>
+</div>

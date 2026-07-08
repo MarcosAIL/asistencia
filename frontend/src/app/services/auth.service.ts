@@ -1,0 +1,49 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { JwtResponse } from '../models/usuario.model';
+
+const AUTH_API = 'http://localhost:8080/api/auth/';
+const httpOptions = {
+  headers: new HttpHeaders({ 'Content-Type': 'application/json' })
+};
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AuthService {
+  constructor(private http: HttpClient) {}
+
+  login(username: string, password: string): Observable<JwtResponse> {
+    return this.http.post<JwtResponse>(
+      AUTH_API + 'login',
+      { username, password },
+      httpOptions
+    );
+  }
+
+  logout(): void {
+    window.sessionStorage.removeItem('auth-user');
+  }
+
+  public saveUser(user: any): void {
+    window.sessionStorage.removeItem('auth-user');
+    window.sessionStorage.setItem('auth-user', JSON.stringify(user));
+  }
+
+  public getUser(): any {
+    const user = window.sessionStorage.getItem('auth-user');
+    if (user) {
+      return JSON.parse(user);
+    }
+    return null;
+  }
+
+  public isLoggedIn(): boolean {
+    const user = window.sessionStorage.getItem('auth-user');
+    if (user) {
+      return true;
+    }
+    return false;
+  }
+}
