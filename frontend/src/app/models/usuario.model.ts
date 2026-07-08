@@ -18,4 +18,5 @@ export interface JwtResponse {
   id: number;
   username: string;
   roles: string[];
+  urls: string[];
 }

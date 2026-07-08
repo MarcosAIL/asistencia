@@ -11,11 +11,13 @@ public class JwtResponse {
     private Long id;
     private String username;
     private List<String> roles;
+    private List<String> urls;
 
-    public JwtResponse(String accessToken, Long id, String username, List<String> roles) {
+    public JwtResponse(String accessToken, Long id, String username, List<String> roles, List<String> urls) {
         this.token = accessToken;
         this.id = id;
         this.username = username;
         this.roles = roles;
+        this.urls = urls;
     }
 }

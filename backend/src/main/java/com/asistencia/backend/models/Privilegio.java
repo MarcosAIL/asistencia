@@ -19,8 +19,12 @@ public class Privilegio {
     @Column(length = 255)
     private String descripcion;
 
-    public Privilegio(String nombre, String descripcion) {
+    @Column(length = 255)
+    private String url;
+
+    public Privilegio(String nombre, String descripcion, String url) {
         this.nombre = nombre;
         this.descripcion = descripcion;
+        this.url = url;
     }
 }

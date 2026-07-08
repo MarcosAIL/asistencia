@@ -21,14 +21,16 @@ public class UserDetailsImpl implements UserDetails {
 
     private Collection<? extends GrantedAuthority> authorities;
     private Boolean activo;
+    private List<String> urlsPermitidas;
 
     public UserDetailsImpl(Long id, String username, String password, Boolean activo,
-                           Collection<? extends GrantedAuthority> authorities) {
+                           Collection<? extends GrantedAuthority> authorities, List<String> urlsPermitidas) {
         this.id = id;
         this.username = username;
         this.password = password;
         this.activo = activo;
         this.authorities = authorities;
+        this.urlsPermitidas = urlsPermitidas;
     }
 
     public static UserDetailsImpl build(Usuario usuario) {
@@ -36,12 +38,24 @@ public class UserDetailsImpl implements UserDetails {
                 .map(rol -> new SimpleGrantedAuthority(rol.getNombre()))
                 .collect(Collectors.toList());
 
+        List<String> urlsPermitidas = usuario.getRoles().stream()
+                .flatMap(rol -> rol.getPrivilegios().stream())
+                .map(privilegio -> privilegio.getUrl())
+                .filter(url -> url != null && !url.isEmpty())
+                .distinct()
+                .collect(Collectors.toList());
+
         return new UserDetailsImpl(
                 usuario.getId(),
                 usuario.getUsername(),
                 usuario.getPassword(),
                 usuario.getActivo(),
-                authorities);
+                authorities,
+                urlsPermitidas);
+    }
+
+    public List<String> getUrlsPermitidas() {
+        return urlsPermitidas;
     }
 
     @Override

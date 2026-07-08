@@ -120,30 +120,4 @@ export class RolesComponent {
       }
     });
   }
-
-  showNewPrivilegeModal = false;
-  nuevoPrivilegio = { nombre: '', descripcion: '' };
-
-  openNewPrivilegeModal(): void {
-    this.nuevoPrivilegio = { nombre: '', descripcion: '' };
-    this.showNewPrivilegeModal = true;
-  }
-  
-  closeNewPrivilegeModal(): void {
-    this.showNewPrivilegeModal = false;
-  }
-  
-  savePrivilege(): void {
-    if (!this.nuevoPrivilegio.nombre) return;
-    this.nuevoPrivilegio.nombre = this.nuevoPrivilegio.nombre.toUpperCase();
-    this.http.post('http://localhost:8080/api/roles/privilegios', this.nuevoPrivilegio, { responseType: 'text' }).subscribe({
-      next: (msg) => {
-        this.closeNewPrivilegeModal();
-        this.fetchPrivilegios();
-      },
-      error: (err) => {
-        alert(err.error || 'Error al guardar el permiso');
-      }
-    });
-  }
 }
