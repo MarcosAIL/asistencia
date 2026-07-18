@@ -40,7 +40,7 @@ export class LoginComponent {
         this.router.navigate(['/dashboard']);
       },
       error: err => {
-        this.errorMessage = err.error.message || 'Error de autenticación';
+        this.errorMessage = (err.error && err.error.message) ? err.error.message : 'Credenciales incorrectas, por favor verifique.';
         this.isLoginFailed = true;
       }
     });

@@ -23,8 +23,20 @@ public class UserController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
-    public List<Usuario> getAllUsers() {
-        return usuarioRepository.findByEliminadoFalse();
+    public List<Usuario> getAllUsers(@RequestParam(required = false) String tipo) {
+        List<Usuario> allUsers = usuarioRepository.findByEliminadoFalse();
+        
+        if ("sistema".equalsIgnoreCase(tipo)) {
+            return allUsers.stream().filter(u -> u.getRoles().stream()
+                    .anyMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
+                    .toList();
+        } else if ("personal".equalsIgnoreCase(tipo)) {
+            return allUsers.stream().filter(u -> u.getRoles().stream()
+                    .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
+                    .toList();
+        }
+        
+        return allUsers;
     }
 
     @PostMapping

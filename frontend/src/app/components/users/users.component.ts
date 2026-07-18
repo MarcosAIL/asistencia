@@ -39,7 +39,7 @@ export class UsersComponent {
   }
 
   fetchUsers(): void {
-    this.http.get<any[]>('http://localhost:8080/api/users').subscribe({
+    this.http.get<any[]>('http://localhost:8080/api/users?tipo=sistema').subscribe({
       next: (data) => {
         this.users = data;
         this.loading = false;
@@ -54,7 +54,7 @@ export class UsersComponent {
   fetchRoles(): void {
     this.http.get<any[]>('http://localhost:8080/api/roles').subscribe({
       next: (data) => {
-        this.rolesList = data;
+        this.rolesList = data.filter((r: any) => r.nombre === 'ROLE_ADMIN' || r.nombre === 'ROLE_SUPERVISOR');
       },
       error: (err) => {
         console.error('Error cargando roles', err);

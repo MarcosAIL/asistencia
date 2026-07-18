@@ -6,6 +6,7 @@ import { UsersComponent } from './components/users/users.component';
 import { SedesComponent } from './components/sedes/sedes.component';
 import { RolesComponent } from './components/roles/roles.component';
 import { PermisosComponent } from './components/permisos/permisos.component';
+import { PersonalComponent } from './components/personal/personal.component';
 import { authGuard } from './helpers/auth.guard';
 
 export const routes: Routes = [
@@ -16,6 +17,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: 'home', component: DashboardHomeComponent },
+      { path: 'personal', component: PersonalComponent, canActivate: [authGuard] },
       { path: 'usuarios', component: UsersComponent, canActivate: [authGuard] },
       { path: 'sedes', component: SedesComponent, canActivate: [authGuard] },
       { path: 'seguridad/roles', component: RolesComponent, canActivate: [authGuard] },
