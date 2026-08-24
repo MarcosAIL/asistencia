@@ -24,4 +24,8 @@ public class Sede {
 
     @Column(length = 255)
     private String direccion;
+
+    private Double latitud;
+    private Double longitud;
+    private Double radioPermitido; // en metros, ej: 100.0
 }

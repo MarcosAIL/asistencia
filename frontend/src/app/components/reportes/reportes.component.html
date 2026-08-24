@@ -1,0 +1,83 @@
+<div class="container mx-auto p-4 print-container">
+  
+  <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 no-print">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Cálculo de Horas y Tareo</h2>
+      <p class="text-sm text-gray-500">Reporte consolidado mensual para nóminas.</p>
+    </div>
+    
+    <div class="flex space-x-3 mt-4 md:mt-0">
+      <select [(ngModel)]="selectedMonth" (change)="generarReporte()" class="border border-gray-300 rounded-md p-2">
+        <option *ngFor="let m of months" [value]="m.value">{{ m.label }}</option>
+      </select>
+      <select [(ngModel)]="selectedYear" (change)="generarReporte()" class="border border-gray-300 rounded-md p-2">
+        <option *ngFor="let y of years" [value]="y">{{ y }}</option>
+      </select>
+      
+      <button (click)="exportarCSV()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md shadow flex items-center">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        Excel (CSV)
+      </button>
+      <button (click)="imprimirPDF()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md shadow flex items-center">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+        PDF
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="text-center py-10 no-print">Calculando horas...</div>
+
+  <!-- Vista de Impresión / Tabla -->
+  <div class="bg-white shadow rounded-lg overflow-hidden border border-gray-200" *ngIf="!loading">
+    <div class="hidden print-header p-4 border-b border-gray-200">
+      <h1 class="text-xl font-bold">Reporte de Tareo Consolidado</h1>
+      <p class="text-sm">Periodo: {{ selectedMonth }}/{{ selectedYear }}</p>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-slate-800">
+          <tr>
+            <th class="px-6 py-3 text-left text-xs font-bold text-white uppercase">Empleado</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">DNI</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">Días Asig.</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase">Días Asist.</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase bg-red-800">Faltas</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase bg-yellow-700">Tardanzas</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase bg-yellow-700">Min. Tardanza</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase bg-blue-800">Hrs Esperadas</th>
+            <th class="px-6 py-3 text-center text-xs font-bold text-white uppercase bg-green-700">Hrs Reales</th>
+          </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-gray-200">
+          <tr *ngFor="let r of reporte" class="hover:bg-gray-50">
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ r.nombres }} {{ r.apellidos }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">{{ r.dni }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">{{ r.diasAsignados }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 text-center">{{ r.diasAsistidos }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600 font-bold text-center">{{ r.faltas }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-yellow-600 font-bold text-center">{{ r.tardanzas }}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-yellow-600 font-bold text-center">{{ r.totalMinutosTardanza }} min</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-blue-600 font-bold text-center">{{ r.horasEsperadas }}h</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-green-600 font-bold text-center">{{ r.horasTrabajadasReal }}h</td>
+          </tr>
+          <tr *ngIf="reporte.length === 0">
+            <td colspan="9" class="px-6 py-10 text-center text-gray-500">
+              No hay datos para este periodo.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<style>
+  @media print {
+    .no-print { display: none !important; }
+    .print-container { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+    .print-header { display: block !important; }
+    .shadow { box-shadow: none !important; }
+    .border { border-width: 1px !important; border-color: #000 !important; }
+  }
+</style>

@@ -1,0 +1,184 @@
+﻿
+
+
+
+SOFTWARE DECONTROL DE ASISTENCIA
+
+
+Análisis de Requerimientos del Software
+
+
+
+
+Versión 1.0
+
+
+Aprobación
+
+Gerente funcional
+
+Firma
+
+Valeri Shantal Paredes Isla
+
+Cliente
+
+
+
+
+
+
+Historial de Revisiones
+
+Versión 1.0
+
+Fecha
+
+
+
+Descripción
+
+Detalles del desarrollo del Análisis de Requerimientos del Software de Asistencia
+
+Autor(es)
+
+Marcos Aarón Infante León 
+
+Revisores de Área Usuaria
+
+Valeri Shantal Paredes Isla
+
+Daira Andrea Valdiviezo Ríos
+
+
+
+
+
+
+Contenido
+
+
+ TOC \o "1-3" \h \z \u Aprobación PAGEREF _Toc231209033 \h 2
+
+
+Historial de Revisiones PAGEREF _Toc231209034 \h 3
+
+
+Análisis de Requerimientos PAGEREF _Toc231209035 \h 5
+
+
+Requerimientos Funcionales PAGEREF _Toc231209036 \h 5
+
+
+Gestión de Usuarios, Roles y Estructura PAGEREF _Toc231209037 \h 5
+
+
+Gestión de Horarios y Planificación PAGEREF _Toc231209038 \h 5
+
+
+Control de Asistencia y Validación Antifraude PAGEREF _Toc231209039 \h 6
+
+
+Gestión de Incidencias y Control Manual PAGEREF _Toc231209040 \h 6
+
+
+Auditoría y Trazabilidad (El gran recorte) PAGEREF _Toc231209041 \h 7
+
+
+Cálculo de Horas, Tareo y Reportes PAGEREF _Toc231209042 \h 7
+
+
+Requerimientos No Funcionales PAGEREF _Toc231209043 \h 8
+
+
+
+
+
+
+Análisis de Requerimientos
+
+
+Requerimientos Funcionales
+
+
+Gestión de Usuarios, Roles y Estructura
+
+RF01: El sistema debe permitir registrar, consultar, activar y desactivar trabajadores con sus datos personales y categorías asociadas.
+
+RF02: El sistema debe gestionar roles de usuario y restringir los accesos y funcionalidades del sistema según el rol asignado.
+
+RF03: El sistema debe permitir la autenticación de usuarios mediante credenciales seguras.
+
+RF04: El sistema debe permitir registrar y modificar sedes hospitalarias y sus respectivas áreas de trabajo, asociando a los trabajadores a estas.
+
+RF05: El sistema debe identificar y notificar automáticamente al supervisor sobre aquellos trabajadores que no cuenten con un área de trabajo asignada.
+
+
+Gestión de Horarios y Planificación
+
+RF06: El sistema debe permitir registrar y modificar turnos laborales, definiendo con precisión sus horarios de inicio, fin y días de descanso asignados por trabajador o área.
+
+RF07: El sistema debe permitir la planificación del personal por área, permitiendo asignaciones diarias y consolidaciones por periodos mensuales gestionadas por el supervisor.
+
+RF08: El sistema debe permitir la creación de plantillas de horarios predefinidos por puesto (ej. Turno mañana permanente y descanso dominical para puestos operativos como Jardinería).
+
+RF09: El sistema debe permitir la asignación y modificación diaria de turnos para el personal volante.
+
+RF10: El sistema debe emitir una advertencia restrictiva al supervisor si intenta programar jornadas laborales al personal volante en días preferenciales de descanso configurados (ej. días martes), requiriendo una justificación obligatoria.
+
+
+Control de Asistencia y Validación Antifraude
+
+RF11: El sistema debe permitir el registro de asistencia (entrada o salida) requiriendo la autenticación previa del trabajador mediante la lectura de un código QR dinámico.
+
+RF12: El sistema debe capturar la fecha y hora exacta del servidor en cada marcación, validando que se realice dentro del rango permitido del turno asignado (hasta 30 minutos antes de iniciar).
+
+RF13: El sistema debe validar de manera estricta la ubicación geográfica (geolocalización) del dispositivo móvil al momento de marcar, impidiendo el registro si se encuentra fuera del rango perimetral permitido de la sede.
+
+RF14: El sistema debe registrar automáticamente una incidencia detallada cuando una marcación sea rechazada o efectuada fuera de los parámetros permitidos de ubicación, turno o área asignada.
+
+
+Gestión de Incidencias y Control Manual
+
+RF15: El sistema debe detectar de forma automática las tardanzas e inasistencias del personal.
+
+RF16: El sistema debe alertar al supervisor sobre aquellos trabajadores que no registren su entrada transcurrida dos horas desde el inicio de su turno o que no registren su salida al finalizar el mismo.
+
+RF17: El sistema debe permitir al supervisor registrar o modificar manualmente registros de asistencia (entradas, salidas, inasistencias u observaciones), siendo mandatorio ingresar una justificación detallada.
+
+
+Auditoría y Trazabilidad (El gran recorte)
+
+RF18: El sistema debe mantener un registro de auditoría inmutable para cada modificación manual de asistencia, el cual debe capturar de forma obligatoria: el usuario responsable, fecha/hora exacta del cambio, los valores anteriores y nuevos, y el motivo de la modificación.
+
+RF19: El sistema debe registrar automáticamente las trazas de accesos al sistema y la generación de incidencias.
+
+
+Cálculo de Horas, Tareo y Reportes
+
+
+RF20: El sistema debe procesar automáticamente las horas trabajadas por día, el cálculo de tardanzas, horas extras, faltas y días laborados para consolidar el tareo mensual por trabajador.
+
+
+RF21: El sistema debe generar reportes configurables (diarios, mensuales, por sede, área o trabajador) y permitir su exportación directa en formatos PDF y Excel.
+
+
+Requerimientos No Funcionales
+
+RNF01 (Seguridad): El sistema debe garantizar que todas las contraseñas de los usuarios se almacenen de forma encriptada en la base de datos.
+
+RNF02 (Disponibilidad): El panel web y el servicio de recepción de datos de asistencia deben mantenerse operativos de forma continua.
+
+RNF03 (Compatibilidad): El aplicativo móvil de marcación en campo debe funcionar correctamente en dispositivos con sistema operativo Android.
+
+RNF04 (Rendimiento): El proceso de lectura de códigos QR y la captura de las coordenadas GPS de la marcación deben ser rápidos y fluidos.
+
+RNF05 (Usabilidad): La interfaz gráfica del aplicativo móvil debe ser intuitiva, sencilla y fácil de manejar por los operarios de limpieza.
+
+
+RNF06 (Concurrencia): El servidor central debe tener la capacidad de procesar múltiples marcaciones enviadas en simultáneo durante los cambios de turno.
+
+
+RNF07 (Mantenibilidad): El código fuente del sistema debe organizarse de manera ordenada y modular para facilitar revisiones o cambios futuros.
+
+
