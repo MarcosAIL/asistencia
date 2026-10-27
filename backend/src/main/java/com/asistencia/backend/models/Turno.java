@@ -24,4 +24,15 @@ public class Turno {
     private LocalTime horaFin;
 
     private Boolean esNocturno = false;
+
+    // El turno termina al día siguiente: nocturno (19:00-07:00) o de 24 horas (07:00-07:00)
+    public boolean cruzaMedianoche() {
+        return !horaFin.isAfter(horaInicio);
+    }
+
+    // Duración en minutos; un turno con inicio igual al fin dura 24 horas
+    public long duracionMinutos() {
+        long minutos = java.time.Duration.between(horaInicio, horaFin).toMinutes();
+        return cruzaMedianoche() ? minutos + 24 * 60 : minutos;
+    }
 }

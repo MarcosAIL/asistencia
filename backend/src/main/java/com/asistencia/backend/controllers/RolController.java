@@ -24,8 +24,9 @@ public class RolController {
     @Autowired
     PrivilegioRepository privilegioRepository;
 
+    // Lectura permitida al supervisor para el formulario de Personal (asigna solo roles operativos)
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public List<Rol> getAllRoles() {
         return rolRepository.findAll();
     }

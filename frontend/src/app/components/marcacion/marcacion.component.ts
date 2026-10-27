@@ -24,6 +24,7 @@ export class MarcacionComponent implements OnInit, OnDestroy {
   
   message = '';
   isError = false;
+  enviando = false; // evita el doble envío mientras la marcación está en curso
 
   // Escáner de Cámara (RF11)
   html5QrCode: Html5Qrcode | null = null;
@@ -123,6 +124,7 @@ export class MarcacionComponent implements OnInit, OnDestroy {
   }
 
   registrar(): void {
+    if (this.enviando) return;
     this.message = '';
     this.isError = false;
 
@@ -152,14 +154,17 @@ export class MarcacionComponent implements OnInit, OnDestroy {
       }
     }
 
+    this.enviando = true;
     this.marcacionService.marcar(this.qrToken, this.latitud, this.longitud, this.tipo).subscribe({
       next: (res) => {
+        this.enviando = false;
         this.isError = false;
         this.message = res;
         this.qrToken = ''; // Reset for next scan
         localStorage.setItem('last_mark_time', new Date().getTime().toString()); // Guarda huella de tiempo
       },
       error: (err) => {
+        this.enviando = false;
         this.isError = true;
         this.message = err.error || 'Error desconocido al registrar marcación.';
       }

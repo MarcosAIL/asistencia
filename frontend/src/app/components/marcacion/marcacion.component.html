@@ -84,9 +84,9 @@
       </div>
 
       <!-- Botón de Envío -->
-      <button type="submit" [disabled]="!ubicacionObtenida || f.invalid"
+      <button type="submit" [disabled]="!ubicacionObtenida || f.invalid || enviando"
               class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors">
-        Confirmar y Registrar Marcación
+        {{ enviando ? 'Registrando...' : 'Confirmar y Registrar Marcación' }}
       </button>
       
       <div class="text-center mt-4">

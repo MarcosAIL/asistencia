@@ -238,6 +238,7 @@
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider">DNI</th>
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider">Días Asig.</th>
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider">Días Asist.</th>
+            <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider bg-blue-900/60">Justif.</th>
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider bg-red-900/80">Faltas</th>
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider bg-amber-900/80">Tardanzas</th>
             <th class="px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider bg-amber-900/80">Min. Tard.</th>
@@ -254,6 +255,7 @@
             <td class="px-4 py-3.5 whitespace-nowrap text-sm text-gray-500 text-center font-mono">{{ r.dni }}</td>
             <td class="px-4 py-3.5 whitespace-nowrap text-sm text-gray-700 text-center font-medium">{{ r.diasAsignados }}</td>
             <td class="px-4 py-3.5 whitespace-nowrap text-sm text-gray-700 text-center font-medium">{{ r.diasAsistidos }}</td>
+            <td class="px-4 py-3.5 whitespace-nowrap text-sm text-center" [ngClass]="r.justificados > 0 ? 'text-blue-700 font-bold' : 'text-gray-400'">{{ r.justificados || 0 }}</td>
             <td class="px-4 py-3.5 whitespace-nowrap text-sm text-center">
               <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold" [ngClass]="r.faltas > 0 ? 'bg-red-100 text-red-700' : 'text-gray-400'">
                 {{ r.faltas }}
@@ -274,7 +276,7 @@
             </td>
           </tr>
           <tr *ngIf="reporte.length === 0">
-            <td colspan="10" class="px-6 py-12 text-center text-gray-500">
+            <td colspan="11" class="px-6 py-12 text-center text-gray-500">
               <svg class="w-12 h-12 mx-auto text-gray-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
               No se encontraron registros de tareo para los filtros y periodo seleccionados.
             </td>
@@ -282,7 +284,7 @@
         </tbody>
         <tfoot class="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-800" *ngIf="reporte.length > 0">
           <tr>
-            <td colspan="4" class="px-5 py-3 text-right uppercase text-xs">Totales del Periodo:</td>
+            <td colspan="5" class="px-5 py-3 text-right uppercase text-xs">Totales del Periodo:</td>
             <td class="px-4 py-3 text-center text-red-700">{{ getTotalFaltas() }}</td>
             <td class="px-4 py-3 text-center text-amber-700">{{ getTotalTardanzas() }}</td>
             <td class="px-4 py-3 text-center text-gray-400">-</td>

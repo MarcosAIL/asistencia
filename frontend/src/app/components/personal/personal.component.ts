@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-personal',
@@ -48,7 +49,12 @@ export class PersonalComponent implements OnInit {
   isEditMode = false;
   editingUserId: number | null = null;
 
-  constructor(private http: HttpClient) {}
+  // Eliminar trabajadores es exclusivo del ADMIN; el supervisor solo registra y edita
+  esAdmin = false;
+
+  constructor(private http: HttpClient, private authService: AuthService) {
+    this.esAdmin = this.authService.hasRole('ROLE_ADMIN');
+  }
 
   ngOnInit(): void {
     this.fetchUsers();

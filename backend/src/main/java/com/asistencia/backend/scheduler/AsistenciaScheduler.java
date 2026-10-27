@@ -4,6 +4,7 @@ import com.asistencia.backend.models.AsignacionTurno;
 import com.asistencia.backend.models.Asistencia;
 import com.asistencia.backend.models.Incidencia;
 import com.asistencia.backend.models.Turno;
+import com.asistencia.backend.models.Usuario;
 import com.asistencia.backend.repository.AsignacionTurnoRepository;
 import com.asistencia.backend.repository.AsistenciaRepository;
 import com.asistencia.backend.repository.IncidenciaRepository;
@@ -38,6 +39,11 @@ public class AsistenciaScheduler {
 
         for (LocalDate fecha : List.of(hoy.minusDays(1), hoy)) {
             for (AsignacionTurno asignacion : asignacionRepository.findByFecha(fecha)) {
+                // Los trabajadores dados de baja o desactivados no generan faltas ni alertas
+                Usuario usuario = asignacion.getUsuario();
+                if (Boolean.TRUE.equals(usuario.getEliminado()) || !Boolean.TRUE.equals(usuario.getActivo())) {
+                    continue;
+                }
                 procesarAsignacion(asignacion, fecha, ahora);
             }
         }
@@ -46,10 +52,7 @@ public class AsistenciaScheduler {
     private void procesarAsignacion(AsignacionTurno asignacion, LocalDate fecha, LocalDateTime ahora) {
         Turno turno = asignacion.getTurno();
         LocalDateTime inicio = LocalDateTime.of(fecha, turno.getHoraInicio());
-        LocalDateTime fin = LocalDateTime.of(fecha, turno.getHoraFin());
-        if (turno.getHoraFin().isBefore(turno.getHoraInicio())) {
-            fin = fin.plusDays(1); // cruce de medianoche
-        }
+        LocalDateTime fin = inicio.plusMinutes(turno.duracionMinutos()); // soporta cruce de medianoche y turnos de 24 h
 
         Optional<Asistencia> asistenciaOpt = asistenciaRepository.findByUsuarioAndFecha(asignacion.getUsuario(), fecha);
         boolean sinEntrada = asistenciaOpt.isEmpty() || asistenciaOpt.get().getHoraEntrada() == null;

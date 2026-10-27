@@ -1,16 +1,21 @@
 package com.asistencia.backend.controllers;
 
+import com.asistencia.backend.models.Rol;
 import com.asistencia.backend.models.Usuario;
 import com.asistencia.backend.reglas.ReglaJardineria;
+import com.asistencia.backend.repository.RolRepository;
 import com.asistencia.backend.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -27,6 +32,38 @@ public class UserController {
 
     @Autowired
     PasswordEncoder encoder;
+
+    @Autowired
+    RolRepository rolRepository;
+
+    // El supervisor solo gestiona personal operativo; los usuarios administrativos son exclusivos del ADMIN
+    private static final Set<String> ROLES_OPERATIVOS = Set.of("ROLE_OPERARIO", "ROLE_VOLANTE");
+
+    private boolean esAdmin(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private boolean esUsuarioAdministrativo(Usuario usuario) {
+        return usuario.getRoles().stream()
+                .anyMatch(r -> "ROLE_ADMIN".equals(r.getNombre()) || "ROLE_SUPERVISOR".equals(r.getNombre()));
+    }
+
+    // Resuelve los roles enviados por id contra la BD (no se confía en el nombre que llega en el JSON).
+    // Devuelve null si algún rol no existe o, para un supervisor, si no es un rol operativo.
+    private Set<Rol> resolverRoles(Set<Rol> rolesPedidos, boolean admin) {
+        Set<Rol> roles = new HashSet<>();
+        for (Rol r : rolesPedidos) {
+            Rol rol = r.getId() != null ? rolRepository.findById(r.getId()).orElse(null) : null;
+            if (rol == null || (!admin && !ROLES_OPERATIVOS.contains(rol.getNombre()))) {
+                return null;
+            }
+            roles.add(rol);
+        }
+        return roles;
+    }
+
+    private static final String MSG_SOLO_OPERATIVOS =
+            "Un supervisor solo puede registrar y editar personal operario o volante.";
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
@@ -57,8 +94,14 @@ public class UserController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> createUser(@RequestBody Usuario usuario) {
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> createUser(@RequestBody Usuario usuario, Authentication authentication) {
+        Set<Rol> roles = resolverRoles(usuario.getRoles() != null ? usuario.getRoles() : Set.of(), esAdmin(authentication));
+        if (roles == null) {
+            return ResponseEntity.status(403).body(esAdmin(authentication) ? "Error: Rol no válido." : MSG_SOLO_OPERATIVOS);
+        }
+        usuario.setRoles(roles);
+
         if (usuarioRepository.existsByUsername(usuario.getUsername())) {
             return ResponseEntity.badRequest().body("Error: Nombre de usuario ya está en uso!");
         }
@@ -97,12 +140,23 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody Usuario updatedUsuario) {
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody Usuario updatedUsuario, Authentication authentication) {
         Optional<Usuario> userOpt = usuarioRepository.findById(id);
         if (userOpt.isPresent()) {
             Usuario user = userOpt.get();
-            
+            boolean admin = esAdmin(authentication);
+            if (!admin && esUsuarioAdministrativo(user)) {
+                return ResponseEntity.status(403).body(MSG_SOLO_OPERATIVOS);
+            }
+            Set<Rol> rolesNuevos = null;
+            if (updatedUsuario.getRoles() != null) {
+                rolesNuevos = resolverRoles(updatedUsuario.getRoles(), admin);
+                if (rolesNuevos == null) {
+                    return ResponseEntity.status(403).body(admin ? "Error: Rol no válido." : MSG_SOLO_OPERATIVOS);
+                }
+            }
+
             // Check username uniqueness if changed
             if (!user.getUsername().equals(updatedUsuario.getUsername()) && usuarioRepository.existsByUsername(updatedUsuario.getUsername())) {
                 return ResponseEntity.badRequest().body("Error: Nombre de usuario ya está en uso!");
@@ -124,8 +178,8 @@ public class UserController {
             }
 
             // Si el formulario no envía roles, se conservan los actuales (evita dejar al usuario sin acceso)
-            if (updatedUsuario.getRoles() != null) {
-                user.setRoles(updatedUsuario.getRoles());
+            if (rolesNuevos != null) {
+                user.setRoles(rolesNuevos);
             }
 
             // Actualizar Categoría
@@ -161,11 +215,14 @@ public class UserController {
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> toggleUserStatus(@PathVariable Long id, @RequestBody Boolean status) {
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> toggleUserStatus(@PathVariable Long id, @RequestBody Boolean status, Authentication authentication) {
         Optional<Usuario> userOpt = usuarioRepository.findById(id);
         if (userOpt.isPresent()) {
             Usuario user = userOpt.get();
+            if (!esAdmin(authentication) && esUsuarioAdministrativo(user)) {
+                return ResponseEntity.status(403).body(MSG_SOLO_OPERATIVOS);
+            }
             user.setActivo(status);
             usuarioRepository.save(user);
             return ResponseEntity.ok("User status updated!");

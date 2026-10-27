@@ -6,7 +6,8 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "asignaciones_turnos")
+@Table(name = "asignaciones_turnos",
+       uniqueConstraints = @UniqueConstraint(name = "uk_asignacion_usuario_fecha", columnNames = {"usuario_id", "fecha"}))
 @Data
 @NoArgsConstructor
 public class AsignacionTurno {

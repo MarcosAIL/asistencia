@@ -11,6 +11,7 @@ public class ReporteTareoDTO {
     
     private int diasAsignados;
     private int diasAsistidos;
+    private int justificados; // días sin marcación justificados por el supervisor (no cuentan como falta)
     private int faltas;
     private int tardanzas;
     

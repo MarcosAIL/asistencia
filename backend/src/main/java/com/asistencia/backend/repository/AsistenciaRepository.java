@@ -11,6 +11,11 @@ import java.util.Optional;
 
 @Repository
 public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
-    Optional<Asistencia> findByUsuarioAndFecha(Usuario usuario, LocalDate fecha);
+    // Una asistencia por trabajador y día (findFirst tolera duplicados heredados)
+    Optional<Asistencia> findFirstByUsuarioAndFechaOrderByIdAsc(Usuario usuario, LocalDate fecha);
+
+    default Optional<Asistencia> findByUsuarioAndFecha(Usuario usuario, LocalDate fecha) {
+        return findFirstByUsuarioAndFechaOrderByIdAsc(usuario, fecha);
+    }
     List<Asistencia> findByUsuarioAndFechaBetween(Usuario usuario, LocalDate startDate, LocalDate endDate);
 }

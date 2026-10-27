@@ -75,7 +75,7 @@ class MarcacionControllerTest {
 
         when(usuarioRepository.findByUsername("op1")).thenReturn(Optional.of(operario));
         when(asistenciaRepository.findByUsuarioAndFecha(any(), any())).thenReturn(Optional.empty());
-        when(asistenciaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(asistenciaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private Sede sede(Long id, String nombre) {
@@ -131,7 +131,7 @@ class MarcacionControllerTest {
 
         assertEquals(200, res.getStatusCode().value());
         ArgumentCaptor<Asistencia> captor = ArgumentCaptor.forClass(Asistencia.class);
-        verify(asistenciaRepository).save(captor.capture());
+        verify(asistenciaRepository).saveAndFlush(captor.capture());
         assertEquals("PUNTUAL", captor.getValue().getEstado());
         assertEquals(sedeA, captor.getValue().getSede());
         assertEquals(areaLimpiezaA, captor.getValue().getArea());
@@ -146,7 +146,7 @@ class MarcacionControllerTest {
 
         assertEquals(200, res.getStatusCode().value());
         ArgumentCaptor<Asistencia> captor = ArgumentCaptor.forClass(Asistencia.class);
-        verify(asistenciaRepository).save(captor.capture());
+        verify(asistenciaRepository).saveAndFlush(captor.capture());
         assertEquals("TARDANZA", captor.getValue().getEstado());
     }
 
@@ -158,7 +158,7 @@ class MarcacionControllerTest {
 
         assertEquals(400, res.getStatusCode().value());
         assertEquals("AREA_NO_ASIGNADA", tipoIncidenciaRegistrada());
-        verify(asistenciaRepository, never()).save(any());
+        verify(asistenciaRepository, never()).saveAndFlush(any());
     }
 
     @Test

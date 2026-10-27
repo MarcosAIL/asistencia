@@ -84,7 +84,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return activo;
+        return Boolean.TRUE.equals(activo);
     }
 
     @Override
@@ -94,7 +94,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return activo;
+        return Boolean.TRUE.equals(activo);
     }
 
     @Override

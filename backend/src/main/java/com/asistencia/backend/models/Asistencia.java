@@ -7,7 +7,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "asistencias")
+@Table(name = "asistencias",
+       uniqueConstraints = @UniqueConstraint(name = "uk_asistencia_usuario_fecha", columnNames = {"usuario_id", "fecha"}))
 @Data
 @NoArgsConstructor
 public class Asistencia {

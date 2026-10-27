@@ -5,6 +5,7 @@ import com.asistencia.backend.payload.request.MarcacionRequest;
 import com.asistencia.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -320,12 +321,17 @@ public class MarcacionController {
             asistencia.setLongitudSalida(request.getLongitud());
         }
 
-        asistenciaRepository.save(asistencia);
+        try {
+            asistenciaRepository.saveAndFlush(asistencia);
+        } catch (DataIntegrityViolationException e) {
+            // Doble envío simultáneo: la restricción única (usuario, fecha) evita la asistencia duplicada
+            return ResponseEntity.badRequest().body("Tu marcación ya fue registrada. Actualiza la pantalla para verla.");
+        }
         return ResponseEntity.ok("Marcación de " + tipo + " registrada exitosamente.");
     }
 
     private boolean esNocturno(Turno t) {
-        return Boolean.TRUE.equals(t.getEsNocturno()) || t.getHoraFin().isBefore(t.getHoraInicio());
+        return Boolean.TRUE.equals(t.getEsNocturno()) || t.cruzaMedianoche();
     }
 
     private LocalDateTime inicioTurno(LocalDate fecha, Turno t) {
@@ -334,8 +340,7 @@ public class MarcacionController {
 
     // Si la hora de fin es menor a la de inicio, el turno termina al día siguiente
     private LocalDateTime finTurno(LocalDate fecha, Turno t) {
-        LocalDateTime fin = LocalDateTime.of(fecha, t.getHoraFin());
-        return t.getHoraFin().isBefore(t.getHoraInicio()) ? fin.plusDays(1) : fin;
+        return inicioTurno(fecha, t).plusMinutes(t.duracionMinutos());
     }
 
     private void registrarIncidencia(Usuario usuario, String tipo, String descripcion) {

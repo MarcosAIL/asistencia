@@ -31,10 +31,10 @@ public final class ReglaJardineria {
         return nombre.contains("jardin");
     }
 
-    // Turno de mañana: diurno, no cruza la medianoche y empieza antes del mediodía
+    // Turno de mañana: diurno, termina el mismo día (no nocturno ni de 24 h) y empieza antes del mediodía
     public static boolean esTurnoManana(Turno turno) {
         return !Boolean.TRUE.equals(turno.getEsNocturno())
-                && !turno.getHoraFin().isBefore(turno.getHoraInicio())
+                && turno.getHoraFin().isAfter(turno.getHoraInicio())
                 && turno.getHoraInicio().isBefore(LIMITE_INICIO_MANANA);
     }
 

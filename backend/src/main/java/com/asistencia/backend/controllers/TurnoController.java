@@ -27,6 +27,9 @@ public class TurnoController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> createTurno(@RequestBody Turno turno) {
+        if (turno.getHoraInicio() == null || turno.getHoraFin() == null) {
+            return ResponseEntity.badRequest().body("La hora de inicio y la hora de fin del turno son obligatorias.");
+        }
         turnoRepository.save(turno);
         return ResponseEntity.ok("Turno registrado exitosamente!");
     }
@@ -34,6 +37,9 @@ public class TurnoController {
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> updateTurno(@PathVariable Long id, @RequestBody Turno updatedTurno) {
+        if (updatedTurno.getHoraInicio() == null || updatedTurno.getHoraFin() == null) {
+            return ResponseEntity.badRequest().body("La hora de inicio y la hora de fin del turno son obligatorias.");
+        }
         Optional<Turno> turnoOpt = turnoRepository.findById(id);
         if (turnoOpt.isPresent()) {
             Turno turno = turnoOpt.get();

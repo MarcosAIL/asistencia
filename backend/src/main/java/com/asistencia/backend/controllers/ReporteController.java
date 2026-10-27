@@ -63,6 +63,7 @@ public class ReporteController {
             @RequestParam(required = false) Long usuarioId) {
         List<Usuario> usuarios = usuarioRepository.findAll();
         List<ReporteTareoDTO> reporte = new ArrayList<>();
+        LocalDateTime ahora = LocalDateTime.now();
         
         YearMonth anioMes = YearMonth.of(year, month);
         LocalDate start = anioMes.atDay(1);
@@ -105,21 +106,31 @@ public class ReporteController {
             double horasExtras = 0.0;
             
             int diasAsistidos = 0;
+            int justificados = 0;
             dto.setDiasAsignados(asignaciones.size());
 
             for (AsignacionTurno asig : asignaciones) {
                 Turno turno = asig.getTurno();
-                // Horas esperadas por día
-                long expectedMins = ChronoUnit.MINUTES.between(turno.getHoraInicio(), turno.getHoraFin());
-                if (expectedMins < 0) expectedMins += 24 * 60; // cruce de medianoche
-                horasEsperadas += (expectedMins / 60.0);
-                
+                long expectedMins = turno.duracionMinutos();
+
                 // Buscar si asistió este día
                 Optional<Asistencia> asistHoy = asistencias.stream()
                         .filter(a -> a.getFecha().equals(asig.getFecha()))
                         .findFirst();
-                        
-                if (asistHoy.isEmpty() || asistHoy.get().getHoraEntrada() == null) {
+                boolean conEntrada = asistHoy.isPresent() && asistHoy.get().getHoraEntrada() != null;
+
+                // Turnos que aún no terminan y sin entrada: todavía no son falta ni horas pactadas vencidas
+                LocalDateTime finTurno = LocalDateTime.of(asig.getFecha(), turno.getHoraFin());
+                if (turno.cruzaMedianoche()) finTurno = finTurno.plusDays(1);
+                if (!conEntrada && !ahora.isAfter(finTurno)) {
+                    continue;
+                }
+
+                horasEsperadas += (expectedMins / 60.0);
+
+                if (!conEntrada && "JUSTIFICADO".equalsIgnoreCase(asistHoy.map(Asistencia::getEstado).orElse(null))) {
+                    justificados++;
+                } else if (!conEntrada) {
                     faltas++;
                 } else {
                     Asistencia a = asistHoy.get();
@@ -127,6 +138,7 @@ public class ReporteController {
                     diasAsistidos++;
                     // Calcular tardanzas
                     long diff = ChronoUnit.MINUTES.between(turno.getHoraInicio(), a.getHoraEntrada());
+                    if ("JUSTIFICADO".equalsIgnoreCase(a.getEstado())) diff = 0; // tardanza justificada por el supervisor
                     // Turno nocturno: una entrada pasada la medianoche (ej. 00:30 para turno de 19:00) es tardanza del día anterior
                     if (diff < -12 * 60) diff += 24 * 60;
                     if (diff > 0) {
@@ -137,7 +149,7 @@ public class ReporteController {
                     // Calcular horas trabajadas reales y horas extras (RF20)
                     if (a.getHoraSalida() != null) {
                         long workedMins = ChronoUnit.MINUTES.between(a.getHoraEntrada(), a.getHoraSalida());
-                        if (workedMins < 0) workedMins += 24 * 60;
+                        if (workedMins < 0 || (workedMins == 0 && expectedMins == 24 * 60)) workedMins += 24 * 60;
                         horasTrabajadas += (workedMins / 60.0);
                         if (workedMins > expectedMins) {
                             horasExtras += ((workedMins - expectedMins) / 60.0);
@@ -147,6 +159,7 @@ public class ReporteController {
             }
             
             dto.setDiasAsistidos(diasAsistidos);
+            dto.setJustificados(justificados);
             dto.setFaltas(faltas);
             dto.setTardanzas(tardanzas);
             dto.setTotalMinutosTardanza(minsTardanza);
@@ -173,13 +186,13 @@ public class ReporteController {
         
         // BOM UTF-8 para que Excel muestre bien las tildes y la ñ
         StringBuilder csvBuilder = new StringBuilder("\uFEFF");
-        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras\n");
+        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Justificados,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras\n");
 
         if (datos != null) {
             for (ReporteTareoDTO d : datos) {
-                csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
+                csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
                     csvCampo(d.getDni()), csvCampo(d.getNombres()), csvCampo(d.getApellidos()),
-                    d.getDiasAsignados(), d.getDiasAsistidos(), d.getFaltas(),
+                    d.getDiasAsignados(), d.getDiasAsistidos(), d.getJustificados(), d.getFaltas(),
                     d.getTardanzas(), d.getTotalMinutosTardanza(),
                     d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()
                 ));
@@ -272,10 +285,7 @@ public class ReporteController {
             dto.setHoraFinTurno(turno.getHoraFin());
 
             LocalDateTime inicio = LocalDateTime.of(fecha, turno.getHoraInicio());
-            LocalDateTime fin = LocalDateTime.of(fecha, turno.getHoraFin());
-            if (turno.getHoraFin().isBefore(turno.getHoraInicio())) {
-                fin = fin.plusDays(1);
-            }
+            LocalDateTime fin = inicio.plusMinutes(turno.duracionMinutos());
 
             if (asistencia != null && "JUSTIFICADO".equalsIgnoreCase(asistencia.getEstado())) {
                 dto.setEstado("JUSTIFICADO");
@@ -298,7 +308,7 @@ public class ReporteController {
                 dto.setEstado(diff > 0 ? "TARDANZA" : "PUNTUAL");
                 if (asistencia.getHoraSalida() != null) {
                     long trabajados = ChronoUnit.MINUTES.between(asistencia.getHoraEntrada(), asistencia.getHoraSalida());
-                    if (trabajados < 0) trabajados += 24 * 60;
+                    if (trabajados < 0 || (trabajados == 0 && turno.duracionMinutos() == 24 * 60)) trabajados += 24 * 60;
                     dto.setHorasTrabajadas(Math.round(trabajados / 60.0 * 100.0) / 100.0);
                 } else if (ahora.isAfter(fin)) {
                     dto.setObservacion("Salida no marcada");
@@ -342,7 +352,7 @@ public class ReporteController {
     }
 
     private static final List<String> ENCABEZADOS_TAREO = List.of("DNI", "Nombres", "Apellidos", "Días Asig.",
-            "Días Asist.", "Faltas", "Tardanzas", "Min. Tardanza", "Hrs Pactadas", "Hrs Reales", "Hrs Extras");
+            "Días Asist.", "Justif.", "Faltas", "Tardanzas", "Min. Tardanza", "Hrs Pactadas", "Hrs Reales", "Hrs Extras");
 
     private static final List<String> ENCABEZADOS_DIARIO = List.of("DNI", "Trabajador", "Sede", "Área", "Turno",
             "Horario", "Entrada", "Salida", "Estado", "Min. Tard.", "Hrs Trab.", "Observación");
@@ -352,7 +362,7 @@ public class ReporteController {
         if (datos == null) return filas;
         for (ReporteTareoDTO d : datos) {
             filas.add(List.of(valor(d.getDni()), valor(d.getNombres()), valor(d.getApellidos()),
-                    d.getDiasAsignados(), d.getDiasAsistidos(), d.getFaltas(), d.getTardanzas(),
+                    d.getDiasAsignados(), d.getDiasAsistidos(), d.getJustificados(), d.getFaltas(), d.getTardanzas(),
                     d.getTotalMinutosTardanza(), d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()));
         }
         return filas;

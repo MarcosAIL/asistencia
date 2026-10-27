@@ -111,6 +111,15 @@ public class AsignacionTurnoController {
         }
         Usuario usuario = usuarioOpt.get();
 
+        // Un trabajador solo puede tener un turno por día
+        if (req.getFecha() == null) {
+            return ResponseEntity.badRequest().body("La fecha de la asignación es obligatoria.");
+        }
+        if (asignacionRepository.existsByUsuarioAndFecha(usuario, req.getFecha())) {
+            return ResponseEntity.badRequest().body("El trabajador " + usuario.getNombres() + " " + usuario.getApellidos()
+                    + " ya tiene un turno asignado el " + req.getFecha() + ". Edite la asignación existente.");
+        }
+
         // RN-03: Régimen fijo de Jardinería (solo turno mañana, descanso dominical inalterable)
         String rechazoJardineria = ReglaJardineria.validarAsignacion(usuario, turnoOpt.get(), req.getFecha());
         if (rechazoJardineria != null) {
@@ -160,6 +169,15 @@ public class AsignacionTurnoController {
             return ResponseEntity.badRequest().body("Usuario o Turno no válidos");
         }
         Usuario usuario = usuarioOpt.get();
+
+        // Un trabajador solo puede tener un turno por día
+        if (req.getFecha() == null) {
+            return ResponseEntity.badRequest().body("La fecha de la asignación es obligatoria.");
+        }
+        if (asignacionRepository.existsByUsuarioAndFechaAndIdNot(usuario, req.getFecha(), id)) {
+            return ResponseEntity.badRequest().body("El trabajador " + usuario.getNombres() + " " + usuario.getApellidos()
+                    + " ya tiene un turno asignado el " + req.getFecha() + ". Edite la asignación existente.");
+        }
 
         // RN-03: Régimen fijo de Jardinería
         String rechazoJardineria = ReglaJardineria.validarAsignacion(usuario, turnoOpt.get(), req.getFecha());
