@@ -94,16 +94,16 @@ public class MarcacionController {
         }
     }
 
-    // Sede codificada en el QR (token dinámico "sedeId:timestamp:firma" o token de prueba "SEDE_<id>"); null si no indica sede
+    // Sede codificada en el QR (token dinámico "sedeId:timestamp:firma" o token de prueba "SEDE_<id>").
+    // Solo el token de prueba VALID_QR_CODE devuelve null; un QR genérico (sedeId=0) no coincide con ninguna sede.
     private Long sedeDelToken(String token) {
         try {
-            if (token.startsWith("SEDE_")) return Long.parseLong(token.substring(5));
             if (token.equals("VALID_QR_CODE")) return null;
+            if (token.startsWith("SEDE_")) return Long.parseLong(token.substring(5));
             String raw = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
-            long sedeId = Long.parseLong(raw.split(":")[0]);
-            return sedeId > 0 ? sedeId : null;
+            return Long.parseLong(raw.split(":")[0]);
         } catch (Exception e) {
-            return null;
+            return 0L;
         }
     }
 
