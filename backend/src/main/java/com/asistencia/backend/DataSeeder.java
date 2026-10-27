@@ -68,6 +68,12 @@ public class DataSeeder implements CommandLineRunner {
             System.out.println("Privilegios inicializados en la base de datos.");
         }
 
+        // Privilegio del kiosco de QR dinámico (RF11); se crea también en bases de datos ya existentes
+        if (privilegioRepository.findByNombre("VER_QR_KIOSCO").isEmpty()) {
+            privilegioRepository.save(new Privilegio("VER_QR_KIOSCO", "Permite mostrar el código QR dinámico de marcación de una sede", "/dashboard/qr-kiosco"));
+            System.out.println("Privilegio VER_QR_KIOSCO creado.");
+        }
+
         // Inicializar Roles
         if (rolRepository.count() == 0) {
             Rol adminRole = new Rol("ROLE_ADMIN");

@@ -1,0 +1,62 @@
+<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+  <div class="px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-gray-50/50">
+    <div>
+      <h3 class="text-lg font-bold text-gray-900">Kiosco de Marcación: QR Dinámico</h3>
+      <p class="text-sm text-gray-500 mt-1">Muestra este código en la entrada de la sede. Se renueva solo y caduca al minuto, así una foto o captura no sirve para marcar.</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <select [(ngModel)]="selectedSedeId" (ngModelChange)="onSedeChange()"
+              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[14rem]">
+        <option [ngValue]="null">Selecciona una sede...</option>
+        <option *ngFor="let sede of sedes" [ngValue]="sede.id">{{ sede.nombre }}</option>
+      </select>
+      <button (click)="pantallaCompleta()" [disabled]="!qrDataUrl"
+              class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium py-2 px-4 rounded-lg shadow-sm transition-colors flex items-center whitespace-nowrap">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"></path></svg>
+        Pantalla completa
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="p-4 bg-red-50 text-red-600 text-sm border-b border-red-100">
+    {{ error }}
+  </div>
+
+  <div #pantalla class="bg-white flex flex-col items-center justify-center p-8 min-h-[32rem]">
+    <div *ngIf="!selectedSedeId" class="text-center text-gray-500">
+      <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2z"></path></svg>
+      Selecciona la sede para mostrar su código de marcación.
+    </div>
+
+    <div *ngIf="selectedSedeId && cargando" class="text-center text-gray-500">
+      <svg class="animate-spin h-8 w-8 text-blue-600 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      Generando código...
+    </div>
+
+    <ng-container *ngIf="selectedSedeId && qrDataUrl">
+      <p class="text-2xl font-bold text-gray-900 text-center">{{ sedeSeleccionada?.nombre }}</p>
+      <p class="text-4xl font-mono font-semibold text-slate-700 mt-1 tabular-nums">{{ ahora | date:'HH:mm:ss' }}</p>
+
+      <img [src]="qrDataUrl" alt="Código QR de marcación de asistencia"
+           class="w-80 h-80 sm:w-96 sm:h-96 my-6 border-8 border-white rounded-xl shadow-lg ring-1 ring-gray-200">
+
+      <div class="w-80 sm:w-96">
+        <div class="flex justify-between text-sm text-gray-500 mb-1">
+          <span>Nuevo código en</span>
+          <span class="font-semibold tabular-nums">{{ segundosRestantes }} s</span>
+        </div>
+        <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div class="h-full bg-blue-600 transition-all duration-1000 ease-linear"
+               [style.width.%]="(segundosRestantes / segundosRenovacion) * 100"></div>
+        </div>
+      </div>
+
+      <p class="text-base text-gray-600 mt-6 text-center max-w-md">
+        Abre <span class="font-semibold">Marcar Asistencia</span> en tu celular, escanea el código y presiona <span class="font-semibold">Registrar</span> antes de un minuto.
+      </p>
+    </ng-container>
+  </div>
+</div>

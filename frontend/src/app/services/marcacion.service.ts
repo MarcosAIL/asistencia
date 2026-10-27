@@ -4,6 +4,13 @@ import { Observable } from 'rxjs';
 
 const API_URL = 'http://localhost:8080/api/marcacion';
 
+export interface QrDinamico {
+  token: string;
+  sedeId: number;
+  timestamp: number;
+  expiresInSeconds: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -17,5 +24,10 @@ export class MarcacionService {
       longitud,
       tipo
     }, { responseType: 'text' });
+  }
+
+  // RF11: token firmado y rotativo de la sede, para mostrar en el kiosco
+  obtenerQrDinamico(sedeId: number): Observable<QrDinamico> {
+    return this.http.get<QrDinamico>(`${API_URL}/qr-dinamico`, { params: { sedeId } });
   }
 }
