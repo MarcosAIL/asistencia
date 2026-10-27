@@ -32,6 +32,17 @@ public class Asistencia {
     private Double latitudSalida;
     private Double longitudSalida;
 
+    // Sede y área donde se realizó la marcación de entrada (asociación marcación–sede–área–turno)
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "sede_id")
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Sede sede;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "area_id")
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Area area;
+
     @Column(length = 50)
     private String estado; // PUNTUAL, TARDANZA, FALTA, INCOMPLETO, JUSTIFICADO
 

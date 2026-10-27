@@ -67,7 +67,7 @@ public class MarcacionController {
         }
     }
 
-    private boolean validarTokenQR(String token, Long expectedSedeId) {
+    private boolean validarTokenQR(String token) {
         if (token == null || token.isBlank()) return false;
         // Tokens estáticos de prueba, solo si se habilitan explícitamente en la configuración
         if (token.equals("VALID_QR_CODE") || token.startsWith("SEDE_")) return permitirTokensPrueba;
@@ -88,17 +88,22 @@ public class MarcacionController {
             long now = System.currentTimeMillis();
             long ageMs = now - timestamp;
             // Ventana de caducidad: 60 segundos (con 15 seg de tolerancia por desfase horario)
-            if (ageMs < -5000 || ageMs > 75000) {
-                return false;
-            }
-
-            // Si el trabajador tiene sede, el QR debe ser exactamente el de esa sede (un QR genérico sedeId=0 no sirve)
-            if (expectedSedeId != null && !expectedSedeId.equals(sedeId)) {
-                return false;
-            }
-            return true;
+            return ageMs >= -5000 && ageMs <= 75000;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    // Sede codificada en el QR (token dinámico "sedeId:timestamp:firma" o token de prueba "SEDE_<id>"); null si no indica sede
+    private Long sedeDelToken(String token) {
+        try {
+            if (token.startsWith("SEDE_")) return Long.parseLong(token.substring(5));
+            if (token.equals("VALID_QR_CODE")) return null;
+            String raw = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
+            long sedeId = Long.parseLong(raw.split(":")[0]);
+            return sedeId > 0 ? sedeId : null;
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -205,21 +210,50 @@ public class MarcacionController {
             turno = asignacion.getTurno();
         }
 
-        // 2. Determinar Sede asignada (para validar QR y GPS)
-        Sede sede = asignacion.getSedeOverride();
-        if (sede == null && asignacion.getAreaOverride() != null) {
-            sede = asignacion.getAreaOverride().getSede();
-        }
-        if (sede == null && usuario.getAreas() != null && !usuario.getAreas().isEmpty()) {
-            Area firstArea = usuario.getAreas().iterator().next();
-            sede = firstArea.getSede();
-        }
-        Long expectedSedeId = sede != null ? sede.getId() : null;
-
-        // 3. Validar Token QR Dinámico Antifraude (RF11)
-        if (!validarTokenQR(request.getQrToken(), expectedSedeId)) {
+        // 2. Validar Token QR Dinámico Antifraude (RF11): firma y vigencia
+        if (!validarTokenQR(request.getQrToken())) {
             registrarIncidencia(usuario, "QR_INVALIDO", "Intento de marcación con código QR inválido, adulterado o expirado.");
             return ResponseEntity.badRequest().body("Código QR inválido o expirado. Escanee el código dinámico rotativo actualizado.");
+        }
+
+        // 3. Validar Área asignada: el QR escaneado debe ser de la sede del área donde le toca laborar
+        // Prioridad: sede/área de reemplazo de la asignación del día; si no, las áreas fijas del trabajador.
+        List<Area> areasPermitidas = new ArrayList<>();
+        if (asignacion.getAreaOverride() != null) {
+            areasPermitidas.add(asignacion.getAreaOverride());
+        } else if (usuario.getAreas() != null) {
+            areasPermitidas.addAll(usuario.getAreas());
+        }
+        Sede sedeOverride = asignacion.getSedeOverride();
+        if (sedeOverride != null) {
+            areasPermitidas.removeIf(a -> !a.getSede().getId().equals(sedeOverride.getId()));
+        }
+
+        if (areasPermitidas.isEmpty() && sedeOverride == null) {
+            registrarIncidencia(usuario, "SIN_AREA", "Intento de marcación sin área asignada. El trabajador no puede marcar hasta que se le asigne un área.");
+            return ResponseEntity.badRequest().body("No tienes un área asignada. Comunícate con tu supervisor para que te asigne una.");
+        }
+
+        Long sedeQrId = sedeDelToken(request.getQrToken());
+        Sede sede;
+        Area area;
+        if (sedeQrId == null) {
+            // Token de prueba sin sede (solo en local): se toma la primera área permitida
+            area = areasPermitidas.isEmpty() ? null : areasPermitidas.get(0);
+            sede = sedeOverride != null ? sedeOverride : area.getSede();
+        } else {
+            area = areasPermitidas.stream()
+                    .filter(a -> a.getSede().getId().equals(sedeQrId))
+                    .findFirst().orElse(null);
+            sede = sedeOverride != null ? sedeOverride : (area != null ? area.getSede() : null);
+            if (sede == null || !sede.getId().equals(sedeQrId)) {
+                String asignadas = sedeOverride != null ? sedeOverride.getNombre()
+                        : areasPermitidas.stream().map(a -> a.getNombre() + " (" + a.getSede().getNombre() + ")")
+                                .distinct().reduce((x, y) -> x + ", " + y).orElse("-");
+                registrarIncidencia(usuario, "AREA_NO_ASIGNADA", "Intento de marcación con el QR de la sede ID " + sedeQrId
+                        + ", que no corresponde a su área asignada: " + asignadas + ".");
+                return ResponseEntity.badRequest().body("Este código QR no corresponde a tu área asignada (" + asignadas + "). Marca en el kiosco de tu sede.");
+            }
         }
 
         // 4. Validar Rango de Tiempo (RF12)
@@ -262,6 +296,8 @@ public class MarcacionController {
                 return ResponseEntity.badRequest().body("Ya tienes registrada una marcación de entrada para este turno.");
             }
             asistencia.setHoraEntrada(ahora);
+            asistencia.setSede(sede);
+            asistencia.setArea(area);
             asistencia.setLatitudEntrada(request.getLatitud());
             asistencia.setLongitudEntrada(request.getLongitud());
             
