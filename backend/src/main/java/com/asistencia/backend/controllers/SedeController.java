@@ -40,6 +40,9 @@ public class SedeController {
             sede.setCiudad(updatedSede.getCiudad());
             sede.setProvincia(updatedSede.getProvincia());
             sede.setDireccion(updatedSede.getDireccion());
+            sede.setLatitud(updatedSede.getLatitud());
+            sede.setLongitud(updatedSede.getLongitud());
+            sede.setRadioPermitido(updatedSede.getRadioPermitido());
             sedeRepository.save(sede);
             return ResponseEntity.ok("Sede actualizada exitosamente!");
         }

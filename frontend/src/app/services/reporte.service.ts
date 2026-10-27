@@ -10,11 +10,21 @@ export class ReporteService {
 
   constructor(private http: HttpClient) {}
 
-  getTareoMensual(year: number, month: number): Observable<any[]> {
-    return this.http.get<any[]>(`${this.API_URL}/tareo?year=${year}&month=${month}`);
+  getTareoMensual(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<any[]> {
+    let url = `${this.API_URL}/tareo?year=${year}&month=${month}`;
+    if (sedeId) url += `&sedeId=${sedeId}`;
+    if (areaId) url += `&areaId=${areaId}`;
+    if (usuarioId) url += `&usuarioId=${usuarioId}`;
+    return this.http.get<any[]>(url);
   }
 
-  getExportUrl(year: number, month: number): string {
-    return `${this.API_URL}/exportar/csv?year=${year}&month=${month}`;
+  exportarCSV(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<Blob> {
+    let url = `${this.API_URL}/exportar/csv?year=${year}&month=${month}`;
+    if (sedeId) url += `&sedeId=${sedeId}`;
+    if (areaId) url += `&areaId=${areaId}`;
+    if (usuarioId) url += `&usuarioId=${usuarioId}`;
+    return this.http.get(url, {
+      responseType: 'blob'
+    });
   }
 }

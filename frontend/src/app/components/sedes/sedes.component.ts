@@ -23,7 +23,10 @@ export class SedesComponent {
     nombre: '',
     ciudad: '',
     provincia: '',
-    direccion: ''
+    direccion: '',
+    latitud: null as number | null,
+    longitud: null as number | null,
+    radioPermitido: 100 as number | null
   };
 
   provinciasSanMartin = [
@@ -58,6 +61,21 @@ export class SedesComponent {
     });
   }
 
+  capturarUbicacionActual(): void {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          this.nuevaSede.latitud = Number(pos.coords.latitude.toFixed(6));
+          this.nuevaSede.longitud = Number(pos.coords.longitude.toFixed(6));
+        },
+        (err) => alert('No se pudo obtener la ubicación GPS: ' + err.message),
+        { enableHighAccuracy: true }
+      );
+    } else {
+      alert('La geolocalización no es soportada por este navegador.');
+    }
+  }
+
   openModal(sede?: any): void {
     if (sede) {
       this.isEditMode = true;
@@ -66,7 +84,10 @@ export class SedesComponent {
         nombre: sede.nombre,
         ciudad: sede.ciudad || '',
         provincia: sede.provincia || '',
-        direccion: sede.direccion || ''
+        direccion: sede.direccion || '',
+        latitud: sede.latitud !== undefined ? sede.latitud : null,
+        longitud: sede.longitud !== undefined ? sede.longitud : null,
+        radioPermitido: sede.radioPermitido !== undefined ? sede.radioPermitido : 100
       };
     } else {
       this.isEditMode = false;
@@ -75,7 +96,10 @@ export class SedesComponent {
         nombre: '',
         ciudad: '',
         provincia: '',
-        direccion: ''
+        direccion: '',
+        latitud: null,
+        longitud: null,
+        radioPermitido: 100
       };
     }
     this.showModal = true;

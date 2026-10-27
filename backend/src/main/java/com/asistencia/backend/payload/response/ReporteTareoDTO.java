@@ -17,4 +17,5 @@ public class ReporteTareoDTO {
     private long totalMinutosTardanza;
     private double horasTrabajadasReal;
     private double horasEsperadas;
+    private double horasExtras;
 }

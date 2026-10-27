@@ -19,6 +19,12 @@ public class UserController {
     UsuarioRepository usuarioRepository;
 
     @Autowired
+    com.asistencia.backend.repository.CategoriaRepository categoriaRepository;
+
+    @Autowired
+    com.asistencia.backend.repository.AreaRepository areaRepository;
+
+    @Autowired
     PasswordEncoder encoder;
 
     @GetMapping
@@ -39,6 +45,16 @@ public class UserController {
         return allUsers;
     }
 
+    @GetMapping("/sin-area")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public List<Usuario> getUsersSinArea() {
+        return usuarioRepository.findByEliminadoFalse().stream()
+                .filter(u -> u.getRoles().stream()
+                        .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
+                .filter(u -> u.getAreas() == null || u.getAreas().isEmpty())
+                .toList();
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> createUser(@RequestBody Usuario usuario) {
@@ -52,6 +68,23 @@ public class UserController {
 
         usuario.setPassword(encoder.encode(usuario.getPassword()));
         usuario.setEliminado(false);
+
+        // Asociar Categoría si fue enviada
+        if (usuario.getCategoria() != null && usuario.getCategoria().getId() != null) {
+            usuario.setCategoria(categoriaRepository.findById(usuario.getCategoria().getId()).orElse(null));
+        }
+
+        // Asociar Áreas si fueron enviadas
+        if (usuario.getAreas() != null && !usuario.getAreas().isEmpty()) {
+            java.util.Set<com.asistencia.backend.models.Area> areasManaged = new java.util.HashSet<>();
+            for (com.asistencia.backend.models.Area a : usuario.getAreas()) {
+                if (a.getId() != null) {
+                    areaRepository.findById(a.getId()).ifPresent(areasManaged::add);
+                }
+            }
+            usuario.setAreas(areasManaged);
+        }
+
         usuarioRepository.save(usuario);
 
         return ResponseEntity.ok("User registered successfully!");
@@ -78,12 +111,34 @@ public class UserController {
             user.setDni(updatedUsuario.getDni());
             user.setTelefono(updatedUsuario.getTelefono());
             user.setUsername(updatedUsuario.getUsername());
+            user.setDiaDescanso(updatedUsuario.getDiaDescanso());
             
             if (updatedUsuario.getPassword() != null && !updatedUsuario.getPassword().isEmpty()) {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));
             }
 
             user.setRoles(updatedUsuario.getRoles());
+
+            // Actualizar Categoría
+            if (updatedUsuario.getCategoria() != null && updatedUsuario.getCategoria().getId() != null) {
+                user.setCategoria(categoriaRepository.findById(updatedUsuario.getCategoria().getId()).orElse(null));
+            } else {
+                user.setCategoria(null);
+            }
+
+            // Actualizar Áreas
+            if (updatedUsuario.getAreas() != null) {
+                java.util.Set<com.asistencia.backend.models.Area> areasManaged = new java.util.HashSet<>();
+                for (com.asistencia.backend.models.Area a : updatedUsuario.getAreas()) {
+                    if (a.getId() != null) {
+                        areaRepository.findById(a.getId()).ifPresent(areasManaged::add);
+                    }
+                }
+                user.setAreas(areasManaged);
+            } else {
+                user.getAreas().clear();
+            }
+
             usuarioRepository.save(user);
 
             return ResponseEntity.ok("User updated successfully!");

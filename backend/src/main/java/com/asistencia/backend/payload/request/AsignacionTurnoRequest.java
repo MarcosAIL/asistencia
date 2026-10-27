@@ -10,4 +10,5 @@ public class AsignacionTurnoRequest {
     private LocalDate fecha;
     private Long sedeOverrideId;
     private Long areaOverrideId;
+    private String justificacion;
 }

@@ -4,6 +4,7 @@ import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { DashboardHomeComponent } from './components/dashboard-home/dashboard-home.component';
 import { UsersComponent } from './components/users/users.component';
 import { SedesComponent } from './components/sedes/sedes.component';
+import { AreasComponent } from './components/areas/areas.component';
 import { RolesComponent } from './components/roles/roles.component';
 import { PermisosComponent } from './components/permisos/permisos.component';
 import { PersonalComponent } from './components/personal/personal.component';
@@ -28,6 +29,7 @@ export const routes: Routes = [
       { path: 'personal', component: PersonalComponent, canActivate: [authGuard] },
       { path: 'usuarios', component: UsersComponent, canActivate: [authGuard] },
       { path: 'sedes', component: SedesComponent, canActivate: [authGuard] },
+      { path: 'areas', component: AreasComponent, canActivate: [authGuard] },
       { path: 'turnos', component: TurnosComponent, canActivate: [authGuard] },
       { path: 'asignacion-turnos', component: AsignacionTurnosComponent, canActivate: [authGuard] },
       { path: 'incidencias', component: IncidenciasComponent, canActivate: [authGuard] },

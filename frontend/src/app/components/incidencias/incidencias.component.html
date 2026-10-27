@@ -1,33 +1,72 @@
-<div class="container mx-auto p-4">
-  <h2 class="text-2xl font-bold mb-4 text-red-600 flex items-center">
-    <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-    Alertas e Incidencias (Automáticas)
-  </h2>
+<div class="container mx-auto p-4 space-y-6">
   
-  <p class="text-sm text-gray-500 mb-6">Este panel muestra las alertas generadas automáticamente por el sistema (tardanzas graves, salidas no marcadas, intentos de fraude por GPS, etc).</p>
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800 flex items-center">
+        <svg class="w-7 h-7 mr-2 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+        Alertas e Incidencias Operativas (RF14 - RF16)
+      </h2>
+      <p class="text-sm text-gray-500">Detección y trazabilidad automática de retrasos graves, omisiones de salida, fraudes GPS e inasistencias confirmadas.</p>
+    </div>
 
-  <div *ngIf="loading" class="text-center py-10">Cargando alertas...</div>
-
-  <div *ngIf="!loading && incidencias.length === 0" class="bg-green-50 p-6 rounded-lg text-center text-green-700 font-semibold border border-green-200">
-    No hay incidencias registradas en el sistema. Todo está en orden.
+    <!-- Filtros de Estado -->
+    <div class="flex bg-gray-100 p-1 rounded-lg border border-gray-200">
+      <button (click)="filtroEstado = 'PENDIENTES'" [ngClass]="filtroEstado === 'PENDIENTES' ? 'bg-white text-rose-700 shadow-sm font-bold' : 'text-gray-600'" class="px-4 py-2 text-xs rounded-md transition">
+        Pendientes
+      </button>
+      <button (click)="filtroEstado = 'RESUELTAS'" [ngClass]="filtroEstado === 'RESUELTAS' ? 'bg-white text-emerald-700 shadow-sm font-bold' : 'text-gray-600'" class="px-4 py-2 text-xs rounded-md transition">
+        Atendidas
+      </button>
+      <button (click)="filtroEstado = 'TODAS'" [ngClass]="filtroEstado === 'TODAS' ? 'bg-white text-slate-800 shadow-sm font-bold' : 'text-gray-600'" class="px-4 py-2 text-xs rounded-md transition">
+        Todas ({{ incidencias.length }})
+      </button>
+    </div>
   </div>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" *ngIf="!loading && incidencias.length > 0">
-    <div *ngFor="let inc of incidencias" class="bg-white rounded-xl shadow-md overflow-hidden border-l-4 border-red-500 hover:shadow-lg transition-shadow">
+  <div *ngIf="loading" class="text-center py-16">
+    <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-rose-600 border-t-transparent mb-3"></div>
+    <p class="text-sm font-medium text-gray-600">Cargando incidencias operativas...</p>
+  </div>
+
+  <div *ngIf="!loading && incidenciasFiltradas.length === 0" class="bg-emerald-50 p-8 rounded-xl text-center text-emerald-800 border border-emerald-200 shadow-sm">
+    <svg class="w-12 h-12 mx-auto text-emerald-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+    <p class="text-base font-semibold">No se encontraron incidencias en esta categoría.</p>
+    <p class="text-xs text-emerald-600 mt-1">Todas las asistencias y turnos se encuentran en orden.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" *ngIf="!loading && incidenciasFiltradas.length > 0">
+    <div *ngFor="let inc of incidenciasFiltradas" class="bg-white rounded-xl shadow-sm border overflow-hidden hover:shadow-md transition flex flex-col justify-between" [ngClass]="inc.resuelta ? 'border-gray-200 opacity-80' : 'border-rose-200 border-l-4 border-l-rose-500'">
       <div class="p-5">
         <div class="flex justify-between items-start">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border" [ngClass]="getTipoBadgeClass(inc.tipo)">
             {{ inc.tipo }}
           </span>
-          <span class="text-xs text-gray-500">{{ inc.fechaReporte | date:'short' }}</span>
+          <span class="text-xs text-gray-500 font-mono">{{ inc.fechaReporte | date:'dd/MM/yyyy HH:mm' }}</span>
         </div>
+
         <div class="mt-4">
-          <h3 class="text-lg font-bold text-gray-900">{{ inc.usuario?.nombres }} {{ inc.usuario?.apellidos }}</h3>
-          <p class="text-sm font-medium text-blue-600 mb-2">{{ inc.usuario?.dni }}</p>
-          <p class="text-sm text-gray-600 mt-2 bg-gray-50 p-3 rounded border border-gray-100">
+          <h3 class="text-base font-bold text-gray-900">{{ inc.usuario ? inc.usuario.nombres : '' }} {{ inc.usuario ? inc.usuario.apellidos : '' }}</h3>
+          <p class="text-xs font-semibold text-blue-600 mb-2">DNI: {{ inc.usuario ? inc.usuario.dni : '' }}</p>
+          <div class="text-xs text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100 mt-2 leading-relaxed">
             {{ inc.descripcion }}
-          </p>
+          </div>
         </div>
+      </div>
+
+      <!-- Footer de tarjeta con estado y botón de resolver -->
+      <div class="px-5 py-3 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
+        <div *ngIf="inc.resuelta" class="flex items-center text-xs font-semibold text-emerald-700">
+          <svg class="w-4 h-4 mr-1 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+          Atendida / Resuelta
+        </div>
+        <div *ngIf="!inc.resuelta" class="flex items-center text-xs font-semibold text-rose-600">
+          <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse mr-2"></span>
+          Pendiente de Revisión
+        </div>
+
+        <button *ngIf="!inc.resuelta" (click)="resolverIncidencia(inc.id)" [disabled]="resolviendoId === inc.id" class="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-300 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 rounded-lg shadow-xs transition">
+          {{ resolviendoId === inc.id ? 'Guardando...' : 'Marcar Atendida' }}
+        </button>
       </div>
     </div>
   </div>

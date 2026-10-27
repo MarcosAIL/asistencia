@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { Router } from '@angular/router';
+import { IncidenciaService, Incidencia } from '../../services/incidencia.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -11,16 +11,66 @@ import { Router } from '@angular/router';
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
-export class DashboardComponent {
+export class DashboardComponent implements OnInit, OnDestroy {
   currentUser: any;
+  totalAlertas: number = 0;
+  alertasRecientes: Incidencia[] = [];
+  mostrarDropdownAlertas: boolean = false;
+  private timerAlertas: any;
 
-  constructor(private authService: AuthService, private router: Router) { }
+  constructor(
+    private authService: AuthService,
+    private incidenciaService: IncidenciaService,
+    private router: Router
+  ) { }
 
   ngOnInit(): void {
     this.currentUser = this.authService.getUser();
     if (!this.currentUser) {
       this.router.navigate(['/login']);
+      return;
     }
+    if (this.isSupervisorOrAdmin()) {
+      this.cargarAlertas();
+      this.timerAlertas = setInterval(() => this.cargarAlertas(), 30000);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.timerAlertas) {
+      clearInterval(this.timerAlertas);
+    }
+  }
+
+  cargarAlertas(): void {
+    this.incidenciaService.getResumen().subscribe({
+      next: (res) => {
+        this.totalAlertas = res.totalPendientes;
+        this.alertasRecientes = res.ultimas || [];
+      },
+      error: (e) => console.error('Error al consultar alertas en dashboard', e)
+    });
+  }
+
+  toggleDropdownAlertas(): void {
+    this.mostrarDropdownAlertas = !this.mostrarDropdownAlertas;
+  }
+
+  cerrarDropdownAlertas(): void {
+    this.mostrarDropdownAlertas = false;
+  }
+
+  hasRole(role: string): boolean {
+    if (!this.currentUser || !this.currentUser.roles) return false;
+    return this.currentUser.roles.includes(role);
+  }
+
+  isSupervisorOrAdmin(): boolean {
+    return this.hasRole('ROLE_ADMIN') || this.hasRole('ROLE_SUPERVISOR');
+  }
+
+  isAdmin(): boolean {
+    return this.hasRole('ROLE_ADMIN');
   }
 
   logout(): void {

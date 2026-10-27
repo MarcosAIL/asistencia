@@ -1,61 +1,482 @@
-<div class="container mx-auto p-4">
-  <h2 class="text-2xl font-bold mb-4">Asignación de Turnos</h2>
+<div class="space-y-6">
+  <!-- Cabecera de Módulo -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-bold text-gray-900">Gestión de Horarios y Planificación Hospitalaria</h2>
+        <p class="text-sm text-gray-500 mt-1">
+          Planificación por área (RF07), plantillas estándar (RF08), personal volante (RF09) y control de descansos (RF10).
+        </p>
+      </div>
 
-  <div *ngIf="message" class="p-4 mb-4 text-sm text-green-700 bg-green-100 rounded-lg">
+      <div class="flex items-center gap-2">
+        <button *ngIf="activeTab === 'plantillas'" (click)="openPlantillaModal()"
+                class="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+          <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+          Nueva Plantilla
+        </button>
+      </div>
+    </div>
+
+    <!-- Pestañas Principales -->
+    <div class="flex border-b border-gray-200 mt-6 space-x-6 overflow-x-auto">
+      <button (click)="switchTab('asignaciones')"
+              [ngClass]="activeTab === 'asignaciones' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+        Asignaciones Individuales
+        <span class="py-0.5 px-2 rounded-full text-xs bg-gray-100 text-gray-700">{{ asignaciones.length }}</span>
+      </button>
+
+      <button (click)="switchTab('volantes')"
+              [ngClass]="activeTab === 'volantes' ? 'border-amber-600 text-amber-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        Personal Volante (RF09 / RF10)
+        <span class="py-0.5 px-2 rounded-full text-xs bg-amber-100 text-amber-800 font-bold">{{ asignacionesVolantes.length }}</span>
+      </button>
+
+      <button (click)="switchTab('masiva')"
+              [ngClass]="activeTab === 'masiva' ? 'border-emerald-600 text-emerald-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+        Planificación Masiva por Área (RF07)
+      </button>
+
+      <button (click)="switchTab('plantillas')"
+              [ngClass]="activeTab === 'plantillas' ? 'border-purple-600 text-purple-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path></svg>
+        Plantillas de Horarios (RF08)
+        <span class="py-0.5 px-2 rounded-full text-xs bg-purple-100 text-purple-800 font-bold">{{ plantillas.length }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Alertas globales de éxito / error -->
+  <div *ngIf="message" class="p-4 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center">
+    <svg class="w-5 h-5 mr-2 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
     {{ message }}
   </div>
 
-  <div class="bg-white shadow rounded-lg p-6 mb-8">
-    <h3 class="text-xl font-semibold mb-4">Nueva Asignación</h3>
-    <form (ngSubmit)="saveAsignacion()" #f="ngForm" class="space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Usuario (Empleado)</label>
-          <select name="usuarioId" [(ngModel)]="form.usuarioId" required
-                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2 bg-white">
-            <option *ngFor="let u of usuarios" [value]="u.id">{{ u.nombres }} {{ u.apellidos }} ({{ u.dni }})</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Turno</label>
-          <select name="turnoId" [(ngModel)]="form.turnoId" required
-                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2 bg-white">
-            <option *ngFor="let t of turnos" [value]="t.id">{{ t.nombre }} ({{ t.horaInicio }} - {{ t.horaFin }})</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700">Fecha</label>
-          <input type="date" name="fecha" [(ngModel)]="form.fecha" required
-                 class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2">
-        </div>
-      </div>
-      <div class="flex justify-end space-x-2">
-        <button type="button" (click)="resetForm()" class="bg-gray-300 hover:bg-gray-400 text-black py-2 px-4 rounded">Cancelar</button>
-        <button type="submit" [disabled]="f.invalid" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded">Asignar</button>
-      </div>
-    </form>
+  <div *ngIf="errorMessage" class="p-4 rounded-xl text-sm font-semibold bg-red-50 text-red-800 border border-red-200 flex items-start">
+    <svg class="w-5 h-5 mr-2 text-red-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg>
+    <span>{{ errorMessage }}</span>
   </div>
 
-  <div class="bg-white shadow rounded-lg overflow-hidden">
-    <table class="min-w-full divide-y divide-gray-200">
-      <thead class="bg-gray-50">
-        <tr>
-          <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Empleado</th>
-          <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Turno</th>
-          <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
-          <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-        </tr>
-      </thead>
-      <tbody class="bg-white divide-y divide-gray-200">
-        <tr *ngFor="let asignacion of asignaciones">
-          <td class="px-6 py-4 whitespace-nowrap">{{ asignacion.usuario?.nombres }} {{ asignacion.usuario?.apellidos }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">{{ asignacion.turno?.nombre }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">{{ asignacion.fecha }}</td>
-          <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-            <button (click)="deleteAsignacion(asignacion.id)" class="text-red-600 hover:text-red-900">Eliminar</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <!-- ==================== PESTAÑA 1: ASIGNACIONES INDIVIDUALES ==================== -->
+  <div *ngIf="activeTab === 'asignaciones'" class="space-y-6">
+    <!-- Formulario de Creación / Edición -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h3 class="text-base font-bold text-gray-900 mb-4 flex items-center">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600 mr-2"></span>
+        {{ isEditMode ? 'Editar Asignación de Turno #' + editingId : 'Programar Turno Individual' }}
+      </h3>
+
+      <form (ngSubmit)="saveAsignacion()" #fa="ngForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Trabajador *</label>
+            <select name="usuarioId" [(ngModel)]="form.usuarioId" (change)="onUsuarioChange()" required
+                    class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+              <option *ngFor="let u of usuarios" [ngValue]="u.id">
+                {{ u.nombres }} {{ u.apellidos }} ({{ u.roles[0]?.nombre.replace('ROLE_', '') || 'Operario' }})
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Turno Laboral *</label>
+            <select name="turnoId" [(ngModel)]="form.turnoId" required
+                    class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+              <option *ngFor="let t of turnos" [ngValue]="t.id">
+                {{ t.nombre }} ({{ t.horaInicio }} - {{ t.horaFin }}) {{ t.esNocturno ? '🌙' : '☀️' }}
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Fecha Asignada *</label>
+            <input type="date" name="fecha" [(ngModel)]="form.fecha" (change)="onFechaChange()" required
+                   class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+
+        <!-- Campos de Override de Sede y Área (Para personal volante o reasignaciones temporales) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Sede de Trabajo (Override / Reasignación)</label>
+            <select name="sedeOverrideId" [(ngModel)]="form.sedeOverrideId"
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm bg-white">
+              <option [ngValue]="null">-- Sede Predeterminada del Trabajador --</option>
+              <option *ngFor="let s of sedes" [ngValue]="s.id">{{ s.nombre }} ({{ s.ciudad }})</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Área Específica (Override)</label>
+            <select name="areaOverrideId" [(ngModel)]="form.areaOverrideId"
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm bg-white">
+              <option [ngValue]="null">-- Área Predeterminada --</option>
+              <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.nombre }} ({{ a.sede?.nombre }})</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Banner Restrictivo de Día de Descanso (RF10) -->
+        <div *ngIf="esDiaDescansoDetectado" class="p-4 bg-amber-50 rounded-xl border border-amber-300 space-y-2">
+          <div class="flex items-center text-amber-800 font-bold text-sm">
+            <svg class="w-5 h-5 mr-2 text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+            ADVERTENCIA RESTRICTIVA: Programación en Día de Descanso (RF10)
+          </div>
+          <p class="text-xs text-amber-700">
+            La fecha seleccionada corresponde al día de descanso preferencial (<strong class="uppercase">{{ diaDescansoTrabajador }}</strong>) de este trabajador volante. Para evitar infracciones laborales, la asignación exige una justificación detallada y obligatoria.
+          </p>
+          <div>
+            <label class="block text-xs font-bold text-amber-900 mb-1">Motivo / Justificación Obligatoria *</label>
+            <input type="text" name="justificacion" [(ngModel)]="form.justificacion" required
+                   placeholder="Ej: Cobertura por descanso médico de titular en Emergencias..."
+                   class="block w-full border border-amber-400 rounded-lg p-2 text-sm focus:ring-amber-500 focus:border-amber-500 bg-white">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-gray-100">
+          <button type="button" *ngIf="isEditMode" (click)="resetForm()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar Edición
+          </button>
+          <button type="submit" [disabled]="fa.invalid || (esDiaDescansoDetectado && !form.justificacion)"
+                  class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:bg-blue-300 transition-colors">
+            {{ isEditMode ? 'Actualizar Asignación' : 'Guardar Asignación' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Filtros de la Tabla -->
+    <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
+      <div class="w-full sm:w-64">
+        <label class="block text-xs font-semibold text-gray-500 mb-1">Filtrar por Fecha</label>
+        <input type="date" [(ngModel)]="filtroFecha" class="w-full p-2 border border-gray-300 rounded-lg text-sm">
+      </div>
+      <div class="w-full sm:w-72">
+        <label class="block text-xs font-semibold text-gray-500 mb-1">Filtrar por Empleado</label>
+        <select [(ngModel)]="filtroUsuarioId" class="w-full p-2 border border-gray-300 rounded-lg text-sm bg-white">
+          <option [ngValue]="null">-- Todos los Empleados --</option>
+          <option *ngFor="let u of usuarios" [ngValue]="u.id">{{ u.nombres }} {{ u.apellidos }}</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Tabla de Asignaciones -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Empleado</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Rol</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Turno Asignado</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Sede / Área</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Justificación</th>
+              <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Acciones</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 bg-white">
+            <tr *ngFor="let a of asignacionesFiltradas" class="hover:bg-gray-50 transition-colors">
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-gray-900">{{ a.fecha }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
+                {{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
+                      [ngClass]="a.usuario?.roles[0]?.nombre === 'ROLE_VOLANTE' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'">
+                  {{ a.usuario?.roles[0]?.nombre.replace('ROLE_', '') || 'OPERARIO' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                <div class="font-medium">{{ a.turno?.nombre }}</div>
+                <div class="text-xs text-gray-500 font-mono">{{ a.turno?.horaInicio }} - {{ a.turno?.horaFin }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">
+                <div>{{ a.sedeOverride?.nombre || 'Sede base' }}</div>
+                <div class="text-gray-400">{{ a.areaOverride?.nombre || 'Área base' }}</div>
+              </td>
+              <td class="px-6 py-4 text-xs text-gray-500 max-w-xs truncate" [title]="a.justificacion || ''">
+                <span *ngIf="a.justificacion" class="inline-flex items-center text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                  ⚠️ {{ a.justificacion }}
+                </span>
+                <span *ngIf="!a.justificacion">-</span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
+                <button (click)="editAsignacion(a)" class="text-blue-600 hover:text-blue-900 font-medium text-xs">Editar</button>
+                <button (click)="deleteAsignacion(a.id)" class="text-red-600 hover:text-red-900 font-medium text-xs">Eliminar</button>
+              </td>
+            </tr>
+
+            <tr *ngIf="asignacionesFiltradas.length === 0">
+              <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                No hay asignaciones para mostrar con los filtros aplicados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PESTAÑA 2: PERSONAL VOLANTE (RF09 / RF10) ==================== -->
+  <div *ngIf="activeTab === 'volantes'" class="space-y-6">
+    <div class="bg-amber-50/60 border border-amber-200 rounded-xl p-5">
+      <div class="flex items-start gap-3">
+        <div class="text-amber-600 mt-0.5">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-amber-900">Módulo Especializado: Reasignación de Personal Volante</h3>
+          <p class="text-xs text-amber-700 mt-1">
+            Los volantes cubren contingencias y rotan diariamente entre diferentes sedes y áreas hospitalarias. 
+            Su día preferencial de descanso está protegido por normativa (RF10).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tarjetas de Volantes Registrados -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div *ngFor="let v of volantes" class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">VOLANTE</span>
+          <span class="text-xs font-semibold text-gray-500">
+            Descanso: <strong class="text-amber-700">{{ v.diaDescanso || 'MARTES' }}</strong>
+          </span>
+        </div>
+        <h4 class="text-base font-bold text-gray-900 mt-2">{{ v.nombres }} {{ v.apellidos }}</h4>
+        <p class="text-xs text-gray-500 font-mono mt-0.5">DNI: {{ v.dni }} | Tel: {{ v.telefono || '-' }}</p>
+
+        <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+          <button (click)="form.usuarioId = v.id; switchTab('asignaciones');" 
+                  class="text-xs font-semibold text-amber-700 hover:text-amber-900 flex items-center">
+            Asignar Sede / Turno Hoy &rarr;
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="volantes.length === 0" class="col-span-3 bg-white p-8 text-center text-gray-500 rounded-xl">
+        No hay empleados con el rol ROLE_VOLANTE registrado. Puedes crearlos en el menú Personal.
+      </div>
+    </div>
+
+    <!-- Tabla Histórica de Asignaciones de Volantes -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+        <h4 class="text-sm font-bold text-gray-900">Itinerario y Reasignaciones de Volantes</h4>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Volante</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Turno</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Sede Asignada</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Área Asignada</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Justificación en Descanso (RF10)</th>
+              <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 bg-white">
+            <tr *ngFor="let a of asignacionesVolantes">
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium">{{ a.fecha }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold">{{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm">{{ a.turno?.nombre }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-xs font-semibold text-blue-700">{{ a.sedeOverride?.nombre || 'Sede predeterminada' }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">{{ a.areaOverride?.nombre || 'Área predeterminada' }}</td>
+              <td class="px-6 py-4 text-xs text-amber-700">
+                <span *ngIf="a.justificacion" class="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-medium">
+                  {{ a.justificacion }}
+                </span>
+                <span *ngIf="!a.justificacion" class="text-gray-400">Jornada Regular</span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
+                <button (click)="editAsignacion(a); switchTab('asignaciones');" class="text-blue-600 hover:text-blue-900 text-xs font-semibold">
+                  Modificar
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="asignacionesVolantes.length === 0">
+              <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                No hay turnos programados para el personal volante actualmente.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PESTAÑA 3: PLANIFICACIÓN MASIVA POR ÁREA (RF07) ==================== -->
+  <div *ngIf="activeTab === 'masiva'" class="space-y-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <h3 class="text-base font-bold text-gray-900 mb-1 flex items-center">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 mr-2"></span>
+        Planificación Masiva de Personal por Área (Mensual / Semanal)
+      </h3>
+      <p class="text-xs text-gray-500 mb-6">
+        Asigna un turno de trabajo a todo el personal asignado a un área hospitalaria en un rango de fechas con consolidación automática.
+      </p>
+
+      <form (ngSubmit)="ejecutarPlanificacionMasiva()" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Área Hospitalaria Destino *</label>
+            <select name="areaId" [(ngModel)]="masivaForm.areaId" (change)="onAreaMasivaChange()" required
+                    class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-emerald-500 focus:border-emerald-500">
+              <option *ngFor="let a of areas" [ngValue]="a.id">
+                {{ a.nombre }} - {{ a.sede?.nombre }} ({{ a.sede?.ciudad }})
+              </option>
+            </select>
+            <p class="text-xs text-emerald-700 mt-1 font-semibold">
+              👥 {{ trabajadoresEnAreaSeleccionada.length }} operarios asignados a esta área
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Turno a Aplicar *</label>
+            <select name="turnoId" [(ngModel)]="masivaForm.turnoId" required
+                    class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-emerald-500 focus:border-emerald-500">
+              <option *ngFor="let t of turnos" [ngValue]="t.id">
+                {{ t.nombre }} ({{ t.horaInicio }} - {{ t.horaFin }})
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Fecha de Inicio *</label>
+            <input type="date" name="fechaInicio" [(ngModel)]="masivaForm.fechaInicio" required
+                   class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Fecha de Fin *</label>
+            <input type="date" name="fechaFin" [(ngModel)]="masivaForm.fechaFin" required
+                   class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm">
+          </div>
+        </div>
+
+        <!-- Opciones de Descanso -->
+        <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
+          <label class="flex items-center space-x-2 text-sm font-semibold text-gray-800 cursor-pointer">
+            <input type="checkbox" name="omitirDiasDescanso" [(ngModel)]="masivaForm.omitirDiasDescanso"
+                   class="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4">
+            <span>Omitir automáticamente los días de descanso preferenciales del personal (Recomendado 6x1)</span>
+          </label>
+          <p class="text-xs text-gray-500">
+            Si se activa, el sistema no programará guardias los días domingo (o día preferencial configurado) para respetar los descansos semanales.
+          </p>
+
+          <div *ngIf="!masivaForm.omitirDiasDescanso" class="pt-2">
+            <label class="block text-xs font-bold text-red-600 mb-1">Justificación para programar en días de descanso</label>
+            <input type="text" name="justificacionMasiva" [(ngModel)]="masivaForm.justificacion"
+                   placeholder="Ej: Plan de contingencia por campaña hospitalaria o emergencia sanitaria"
+                   class="block w-full border border-red-300 rounded-lg p-2 text-sm bg-white">
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-3">
+          <button type="submit" [disabled]="trabajadoresEnAreaSeleccionada.length === 0"
+                  class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm disabled:bg-gray-300 transition-colors">
+            Ejecutar Planificación Masiva en {{ trabajadoresEnAreaSeleccionada.length }} Empleados
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PESTAÑA 4: PLANTILLAS DE HORARIOS (RF08) ==================== -->
+  <div *ngIf="activeTab === 'plantillas'" class="space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div *ngFor="let p of plantillas" class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">PLANTILLA</span>
+            <span class="text-xs text-gray-400 font-mono">ID: #{{ p.id }}</span>
+          </div>
+          <h4 class="text-base font-bold text-gray-900 mt-2">{{ p.nombre }}</h4>
+          <p class="text-xs text-gray-500 mt-1">{{ p.descripcion }}</p>
+
+          <div class="mt-4 space-y-1.5 text-xs text-gray-700 bg-gray-50 p-3 rounded-lg">
+            <div>⏰ <strong>Turno:</strong> {{ p.turno.nombre }} ({{ p.turno.horaInicio }} - {{ p.turno.horaFin }})</div>
+            <div>📅 <strong>Días Laborables:</strong> {{ p.diasLaborables }}</div>
+            <div>🏖️ <strong>Día Descanso:</strong> <span class="font-bold text-amber-700">{{ p.diaDescanso }}</span></div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+          <button (click)="openPlantillaModal(p)" class="text-blue-600 hover:text-blue-900 text-xs font-semibold">Editar</button>
+          <button (click)="deletePlantilla(p)" class="text-red-600 hover:text-red-900 text-xs font-semibold">Desactivar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CREAR / EDITAR PLANTILLA DE HORARIO (RF08) -->
+<div *ngIf="showPlantillaModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+      <h3 class="text-lg font-bold text-gray-900">{{ editingPlantillaId ? 'Editar Plantilla' : 'Nueva Plantilla de Horario' }}</h3>
+      <button (click)="closePlantillaModal()" class="text-gray-400 hover:text-gray-500">✕</button>
+    </div>
+
+    <div class="p-6">
+      <form (ngSubmit)="savePlantilla()" #fp="ngForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Nombre de la Plantilla *</label>
+          <input type="text" name="nombre" [(ngModel)]="plantillaForm.nombre" required placeholder="Ej: Jardinería 6x1 Mañana"
+                 class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Descripción</label>
+          <input type="text" name="descripcion" [(ngModel)]="plantillaForm.descripcion" placeholder="Ej: Turno mañana permanente con descanso dominical"
+                 class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Turno Asociado *</label>
+          <select name="turnoId" [(ngModel)]="plantillaForm.turnoId" required
+                  class="block w-full border border-gray-300 rounded-lg p-2 text-sm bg-white">
+            <option *ngFor="let t of turnos" [ngValue]="t.id">{{ t.nombre }} ({{ t.horaInicio }} - {{ t.horaFin }})</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Días Laborables</label>
+            <input type="text" name="diasLaborables" [(ngModel)]="plantillaForm.diasLaborables"
+                   class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Día de Descanso *</label>
+            <select name="diaDescanso" [(ngModel)]="plantillaForm.diaDescanso" required
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm bg-white">
+              <option *ngFor="let d of diasSemana" [value]="d.value">{{ d.label }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
+          <button type="button" (click)="closePlantillaModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button type="submit" [disabled]="fp.invalid" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold">
+            Guardar Plantilla
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>

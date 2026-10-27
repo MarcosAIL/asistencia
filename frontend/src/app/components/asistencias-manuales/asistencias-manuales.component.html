@@ -1,99 +1,427 @@
-<div class="container mx-auto p-4">
-  <h2 class="text-2xl font-bold mb-4 text-gray-800">Control Manual de Asistencia</h2>
-  <p class="text-sm text-gray-500 mb-6">Como supervisor, puedes corregir marcas de asistencia aquí. Todas las modificaciones dejarán un rastro de auditoría inmutable.</p>
+<div class="space-y-6">
+  <!-- Encabezado con pestañas -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-bold text-gray-900">Control Manual de Asistencia y Auditoría Inmutable</h2>
+        <p class="text-sm text-gray-500 mt-1">
+          Gestión de correcciones de asistencia (RF17) y trazabilidad forense inmutable de modificaciones (RF18).
+        </p>
+      </div>
 
-  <div *ngIf="loading" class="text-center py-10">Cargando registros...</div>
+      <div class="flex items-center gap-3">
+        <button *ngIf="activeTab === 'asistencias'" (click)="openCreateModal()"
+                class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+          <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+          Nueva Asistencia Manual (RF17)
+        </button>
+      </div>
+    </div>
 
-  <div class="bg-white shadow rounded-lg overflow-hidden" *ngIf="!loading">
-    <table class="min-w-full divide-y divide-gray-200">
-      <thead class="bg-slate-50">
-        <tr>
-          <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Fecha</th>
-          <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Empleado</th>
-          <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Entrada</th>
-          <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Salida</th>
-          <th class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase">Estado</th>
-          <th class="px-6 py-3 text-right text-xs font-bold text-slate-500 uppercase">Acción</th>
-        </tr>
-      </thead>
-      <tbody class="bg-white divide-y divide-gray-200">
-        <tr *ngFor="let a of asistencias">
-          <td class="px-6 py-4 whitespace-nowrap">{{ a.fecha }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">{{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">{{ a.horaEntrada || '--:--' }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">{{ a.horaSalida || '--:--' }}</td>
-          <td class="px-6 py-4 whitespace-nowrap">
-            <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-              {{ a.estado || 'SIN ESTADO' }}
-            </span>
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-            <button (click)="openModal(a)" class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 px-3 py-1 rounded">Corregir</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- Selector de Pestañas -->
+    <div class="flex border-b border-gray-200 mt-6 space-x-8">
+      <button (click)="switchTab('asistencias')"
+              [ngClass]="activeTab === 'asistencias' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+        Registros de Asistencia
+        <span class="ml-1.5 py-0.5 px-2 rounded-full text-xs bg-gray-100 text-gray-700">{{ asistencias.length }}</span>
+      </button>
+
+      <button (click)="switchTab('auditoria')"
+              [ngClass]="activeTab === 'auditoria' ? 'border-indigo-600 text-indigo-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+        Historial de Auditoría Inmutable (RF18)
+        <span class="ml-1.5 py-0.5 px-2 rounded-full text-xs bg-indigo-50 text-indigo-700 font-bold">{{ auditorias.length }}</span>
+      </button>
+
+      <button (click)="switchTab('accesos')"
+              [ngClass]="activeTab === 'accesos' ? 'border-emerald-600 text-emerald-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
+              class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        Auditoría de Inicios de Sesión (RF19)
+        <span class="ml-1.5 py-0.5 px-2 rounded-full text-xs bg-emerald-50 text-emerald-700 font-bold">{{ auditoriasAccesos.length }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 1: REGISTROS DE ASISTENCIA -->
+  <div *ngIf="activeTab === 'asistencias'" class="space-y-4">
+    <!-- Barra de Filtros -->
+    <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div class="w-full md:w-80 relative">
+        <input type="text" [(ngModel)]="filtroTexto" placeholder="Buscar por trabajador, DNI o fecha..."
+               class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+      </div>
+
+      <div class="w-full md:w-64">
+        <select [(ngModel)]="filtroEstado" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+          <option value="">-- Todos los Estados --</option>
+          <option value="PUNTUAL">PUNTUAL</option>
+          <option value="TARDANZA">TARDANZA</option>
+          <option value="FALTA">FALTA</option>
+          <option value="JUSTIFICADO">JUSTIFICADO</option>
+        </select>
+      </div>
+    </div>
+
+    <div *ngIf="loading" class="p-8 text-center text-gray-500 bg-white rounded-xl">
+      Cargando registros de asistencia...
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden" *ngIf="!loading">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Fecha</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Trabajador</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Entrada</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Salida</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Estado</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Observación / Justificación</th>
+              <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 bg-white">
+            <tr *ngFor="let a of asistenciasFiltradas" class="hover:bg-gray-50 transition-colors">
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 font-mono">{{ a.fecha }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                <div class="font-semibold">{{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}</div>
+                <div class="text-xs text-gray-500 font-mono">DNI: {{ a.usuario?.dni || '-' }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaEntrada || '--:--' }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaSalida || '--:--' }}</td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full"
+                      [ngClass]="{
+                        'bg-green-100 text-green-800': a.estado === 'PUNTUAL',
+                        'bg-yellow-100 text-yellow-800': a.estado === 'TARDANZA',
+                        'bg-red-100 text-red-800': a.estado === 'FALTA',
+                        'bg-purple-100 text-purple-800': a.estado === 'JUSTIFICADO',
+                        'bg-gray-100 text-gray-800': !a.estado
+                      }">
+                  {{ a.estado || 'SIN ESTADO' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-xs text-gray-600 max-w-xs truncate" [title]="a.motivoJustificacion || 'Sin justificación'">
+                {{ a.motivoJustificacion || '-' }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                <button (click)="openModal(a)" class="inline-flex items-center text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
+                  <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                  Corregir
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="asistenciasFiltradas.length === 0">
+              <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                No se encontraron registros de asistencia con los filtros seleccionados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: AUDITORÍA INMUTABLE (RF18) -->
+  <div *ngIf="activeTab === 'auditoria'" class="space-y-4">
+    <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex items-start gap-3">
+      <div class="text-indigo-600 mt-0.5">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+      </div>
+      <div>
+        <h4 class="text-sm font-bold text-indigo-900">Registro Legal de Trazabilidad Inmutable</h4>
+        <p class="text-xs text-indigo-700 mt-0.5">
+          Conforme a las normativas de auditoría interna hospitalaria, este libro de actas registra quién realizó cada modificación manual, qué valores fueron reemplazados y la causa obligatoria. Los registros son permanentes e inalterables.
+        </p>
+      </div>
+    </div>
+
+    <div *ngIf="loadingAuditoria" class="p-8 text-center text-gray-500 bg-white rounded-xl">
+      Cargando libro de auditoría...
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden" *ngIf="!loadingAuditoria">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-slate-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Timestamp Exacto</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Supervisor Responsable</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Trabajador Afectado</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Campo / Acción</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Valor Anterior</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Valor Nuevo</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Motivo Obligatorio</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 bg-white">
+            <tr *ngFor="let audit of auditorias" class="hover:bg-slate-50/50 transition-colors">
+              <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-slate-600">
+                {{ audit.fechaModificacion | date:'dd/MM/yyyy HH:mm:ss' }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">
+                  🛡️ {{ audit.supervisorResponsable?.nombres }} {{ audit.supervisorResponsable?.apellidos }} ({{ audit.supervisorResponsable?.username }})
+                </span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium">
+                {{ audit.asistencia?.usuario?.nombres }} {{ audit.asistencia?.usuario?.apellidos }}
+                <div class="text-xs text-gray-400">Fecha turno: {{ audit.asistencia?.fecha }}</div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  {{ audit.campoModificado }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-xs font-mono text-red-600 bg-red-50/40">
+                {{ audit.valorAnterior }}
+              </td>
+              <td class="px-6 py-4 text-xs font-mono text-emerald-600 bg-emerald-50/40">
+                {{ audit.valorNuevo }}
+              </td>
+              <td class="px-6 py-4 text-xs text-slate-700 max-w-xs break-words">
+                {{ audit.motivoCambio }}
+              </td>
+            </tr>
+
+            <tr *ngIf="auditorias.length === 0">
+              <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                No hay registros de auditoría manual en el sistema.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 3: AUDITORÍA DE INICIOS DE SESIÓN (RF19) -->
+  <div *ngIf="activeTab === 'accesos'" class="space-y-4">
+    <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-100 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-emerald-100 rounded-lg text-emerald-700">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+        </div>
+        <div>
+          <h4 class="text-sm font-bold text-emerald-950">Registro Forense de Accesos al Sistema (RF19)</h4>
+          <p class="text-xs text-emerald-700">Monitoreo inmutable de intentos de autenticación exitosos y fallidos con dirección IP y User-Agent.</p>
+        </div>
+      </div>
+      <button (click)="retrieveAuditoriasAccesos()" class="text-xs bg-white border border-emerald-200 text-emerald-800 px-3 py-1.5 rounded-lg shadow-xs hover:bg-emerald-50 transition font-medium">
+        Refrescar Trazas
+      </button>
+    </div>
+
+    <div *ngIf="loadingAccesos" class="p-8 text-center text-gray-500 bg-white rounded-xl">
+      Cargando logs de seguridad...
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden" *ngIf="!loadingAccesos">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-slate-50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Timestamp</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Usuario / Cuenta</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Dirección IP</th>
+              <th class="px-6 py-3 text-center text-xs font-semibold text-slate-500 uppercase">Resultado</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Detalle / Mensaje</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Dispositivo / Agente</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 bg-white">
+            <tr *ngFor="let acc of auditoriasAccesos" class="hover:bg-slate-50/50 transition-colors">
+              <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-slate-600">
+                {{ acc.fechaHora | date:'dd/MM/yyyy HH:mm:ss' }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
+                {{ acc.username }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-xs font-mono text-blue-700 bg-blue-50/40">
+                {{ acc.ipAddress }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-center">
+                <span *ngIf="acc.exito" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  ✓ Exitoso
+                </span>
+                <span *ngIf="!acc.exito" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                  ✕ Fallido
+                </span>
+              </td>
+              <td class="px-6 py-4 text-xs text-gray-700">
+                {{ acc.mensaje }}
+              </td>
+              <td class="px-6 py-4 text-[11px] text-gray-400 font-mono max-w-xs truncate" [title]="acc.userAgent">
+                {{ acc.userAgent || 'No disponible' }}
+              </td>
+            </tr>
+
+            <tr *ngIf="auditoriasAccesos.length === 0">
+              <td colspan="6" class="px-6 py-8 text-center text-gray-500">
+                No hay registros de acceso guardados en el sistema.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- Modal Modificación -->
-<div *ngIf="showModal" class="fixed inset-0 z-50 overflow-y-auto">
-  <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:p-0">
-    <div class="fixed inset-0 transition-opacity" aria-hidden="true" (click)="closeModal()">
-      <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+<!-- MODAL 1: CORREGIR ASISTENCIA EXISTENTE (RF17) -->
+<div *ngIf="showModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+      <h3 class="text-lg font-bold text-gray-900">
+        Modificar Asistencia - {{ selectedAsistencia?.fecha }}
+      </h3>
+      <button (click)="closeModal()" class="text-gray-400 hover:text-gray-500 focus:outline-none">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
     </div>
-    
-    <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
-      <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-        <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
-          Modificar Asistencia - {{ selectedAsistencia?.fecha }}
-        </h3>
-        
-        <div *ngIf="message" class="mb-4 p-3 rounded" [ngClass]="{'bg-red-100 text-red-700': isError, 'bg-green-100 text-green-700': !isError}">
-          {{ message }}
+
+    <div class="p-6">
+      <p class="text-xs text-gray-500 mb-4">
+        Empleado: <strong class="text-gray-800">{{ selectedAsistencia?.usuario?.nombres }} {{ selectedAsistencia?.usuario?.apellidos }}</strong>
+      </p>
+
+      <div *ngIf="message" class="mb-4 p-3 rounded-lg text-xs" [ngClass]="{'bg-red-50 text-red-700': isError, 'bg-green-50 text-green-700': !isError}">
+        {{ message }}
+      </div>
+
+      <form (ngSubmit)="saveModificacion()" #f="ngForm" class="space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hora Entrada</label>
+            <input type="time" name="horaEntrada" [(ngModel)]="form.horaEntrada" step="1"
+                   class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hora Salida</label>
+            <input type="time" name="horaSalida" [(ngModel)]="form.horaSalida" step="1"
+                   class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
         </div>
 
-        <form (ngSubmit)="saveModificacion()" #f="ngForm" class="space-y-4">
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700">Hora Entrada</label>
-              <input type="time" name="horaEntrada" [(ngModel)]="form.horaEntrada" step="1"
-                     class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700">Hora Salida</label>
-              <input type="time" name="horaSalida" [(ngModel)]="form.horaSalida" step="1"
-                     class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-            </div>
-          </div>
-          
-          <div>
-            <label class="block text-sm font-medium text-gray-700">Estado</label>
-            <select name="estado" [(ngModel)]="form.estado" class="mt-1 block w-full border border-gray-300 rounded-md p-2">
-              <option value="PUNTUAL">PUNTUAL</option>
-              <option value="TARDANZA">TARDANZA</option>
-              <option value="FALTA">FALTA</option>
-              <option value="JUSTIFICADO">JUSTIFICADO</option>
-            </select>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Estado</label>
+          <select name="estado" [(ngModel)]="form.estado" class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option value="PUNTUAL">PUNTUAL</option>
+            <option value="TARDANZA">TARDANZA</option>
+            <option value="FALTA">FALTA</option>
+            <option value="JUSTIFICADO">JUSTIFICADO</option>
+          </select>
+        </div>
 
-          <div>
-            <label class="block text-sm font-bold text-red-600">Justificación (Auditoría Obligatoria) *</label>
-            <textarea name="motivoCambio" [(ngModel)]="form.motivoCambio" required rows="3"
-                      class="mt-1 block w-full border border-red-300 rounded-md p-2 focus:ring-red-500 focus:border-red-500"
-                      placeholder="Explica detalladamente por qué se está modificando el registro original..."></textarea>
-          </div>
-          
-          <div class="px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-gray-100 mt-6 -mx-6 -mb-4">
-            <button type="submit" [disabled]="f.invalid" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm">
-              Guardar Modificación
-            </button>
-            <button type="button" (click)="closeModal()" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
-              Cancelar
-            </button>
-          </div>
-        </form>
+        <div>
+          <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria (Auditoría RF18) *</label>
+          <textarea name="motivoCambio" [(ngModel)]="form.motivoCambio" required rows="3"
+                    class="block w-full border border-red-300 rounded-lg p-2 text-sm focus:ring-red-500 focus:border-red-500"
+                    placeholder="Detalla obligatoriamente la causa que motiva el cambio..."></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
+          <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button type="submit" [disabled]="f.invalid" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:bg-blue-300">
+            Guardar Modificación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: CREAR ASISTENCIA MANUAL DESDE CERO (RF17) -->
+<div *ngIf="showCreateModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+      <h3 class="text-lg font-bold text-gray-900">
+        Registrar Asistencia Manual desde Cero (RF17)
+      </h3>
+      <button (click)="closeCreateModal()" class="text-gray-400 hover:text-gray-500 focus:outline-none">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="p-6">
+      <p class="text-xs text-gray-500 mb-4">
+        Utiliza este formulario para registrar la asistencia de trabajadores que no pudieron marcar por olvido, falla del equipo móvil o emergencia justificada.
+      </p>
+
+      <div *ngIf="message" class="mb-4 p-3 rounded-lg text-xs" [ngClass]="{'bg-red-50 text-red-700': isError, 'bg-green-50 text-green-700': !isError}">
+        {{ message }}
       </div>
+
+      <form (ngSubmit)="saveNuevaAsistencia()" #fc="ngForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Trabajador *</label>
+          <select name="usuarioId" [(ngModel)]="createForm.usuarioId" required
+                  class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option [ngValue]="null" disabled>-- Selecciona un trabajador --</option>
+            <option *ngFor="let t of trabajadores" [ngValue]="t.id">
+              {{ t.nombres }} {{ t.apellidos }} (DNI: {{ t.dni }})
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Fecha de la Asistencia *</label>
+          <input type="date" name="fecha" [(ngModel)]="createForm.fecha" required
+                 class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hora Entrada</label>
+            <input type="time" name="horaEntrada" [(ngModel)]="createForm.horaEntrada" step="1"
+                   class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hora Salida</label>
+            <input type="time" name="horaSalida" [(ngModel)]="createForm.horaSalida" step="1"
+                   class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Estado de Asistencia *</label>
+          <select name="estado" [(ngModel)]="createForm.estado" required
+                  class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option value="PUNTUAL">PUNTUAL</option>
+            <option value="TARDANZA">TARDANZA</option>
+            <option value="FALTA">FALTA</option>
+            <option value="JUSTIFICADO">JUSTIFICADO</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria para Auditoría *</label>
+          <textarea name="motivoJustificacion" [(ngModel)]="createForm.motivoJustificacion" required rows="3"
+                    class="block w-full border border-red-300 rounded-lg p-2 text-sm focus:ring-red-500 focus:border-red-500"
+                    placeholder="Explica por qué se realiza el alta manual (ej: falla del lector QR en sede, turno de emergencia)..."></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
+          <button type="button" (click)="closeCreateModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
+            Cancelar
+          </button>
+          <button type="submit" [disabled]="fc.invalid" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:bg-emerald-300">
+            Registrar Asistencia Manual
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

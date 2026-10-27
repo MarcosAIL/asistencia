@@ -13,6 +13,8 @@ import { FormsModule } from '@angular/forms';
 export class PersonalComponent implements OnInit {
   users: any[] = [];
   rolesList: any[] = [];
+  categoriasList: any[] = [];
+  areasList: any[] = [];
   loading = true;
   error = '';
   
@@ -24,9 +26,23 @@ export class PersonalComponent implements OnInit {
     telefono: '',
     username: '',
     password: '',
-    roles: []
+    roles: [],
+    categoria: null,
+    areas: []
   };
   selectedRoleId: string = '';
+  selectedCategoriaId: string = '';
+  selectedAreaIds: number[] = [];
+
+  diasSemana = [
+    { value: 'LUNES', label: 'Lunes' },
+    { value: 'MARTES', label: 'Martes (Típico Volante RF10)' },
+    { value: 'MIERCOLES', label: 'Miércoles' },
+    { value: 'JUEVES', label: 'Jueves' },
+    { value: 'VIERNES', label: 'Viernes' },
+    { value: 'SABADO', label: 'Sábado' },
+    { value: 'DOMINGO', label: 'Domingo (Típico 6x1)' }
+  ];
 
   isEditMode = false;
   editingUserId: number | null = null;
@@ -36,6 +52,8 @@ export class PersonalComponent implements OnInit {
   ngOnInit(): void {
     this.fetchUsers();
     this.fetchRoles();
+    this.fetchCategorias();
+    this.fetchAreas();
   }
 
   fetchUsers(): void {
@@ -63,6 +81,41 @@ export class PersonalComponent implements OnInit {
     });
   }
 
+  fetchCategorias(): void {
+    this.http.get<any[]>('http://localhost:8080/api/categorias').subscribe({
+      next: (data) => {
+        this.categoriasList = data;
+      },
+      error: (err) => {
+        console.error('Error cargando categorías', err);
+      }
+    });
+  }
+
+  fetchAreas(): void {
+    this.http.get<any[]>('http://localhost:8080/api/areas').subscribe({
+      next: (data) => {
+        this.areasList = data;
+      },
+      error: (err) => {
+        console.error('Error cargando áreas', err);
+      }
+    });
+  }
+
+  toggleArea(areaId: number): void {
+    const idx = this.selectedAreaIds.indexOf(areaId);
+    if (idx > -1) {
+      this.selectedAreaIds.splice(idx, 1);
+    } else {
+      this.selectedAreaIds.push(areaId);
+    }
+  }
+
+  isAreaSelected(areaId: number): boolean {
+    return this.selectedAreaIds.includes(areaId);
+  }
+
   openModal(user?: any): void {
     if (user) {
       this.isEditMode = true;
@@ -74,13 +127,16 @@ export class PersonalComponent implements OnInit {
         telefono: user.telefono || '',
         username: user.username,
         password: '', // Leave blank for edit
-        roles: [...user.roles]
+        roles: [...user.roles],
+        diaDescanso: user.diaDescanso || (user.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE') ? 'MARTES' : 'DOMINGO')
       };
       if (user.roles && user.roles.length > 0) {
         this.selectedRoleId = user.roles[0].id.toString();
       } else {
         this.selectedRoleId = '';
       }
+      this.selectedCategoriaId = user.categoria ? user.categoria.id.toString() : '';
+      this.selectedAreaIds = user.areas ? user.areas.map((a: any) => a.id) : [];
     } else {
       this.isEditMode = false;
       this.editingUserId = null;
@@ -91,9 +147,12 @@ export class PersonalComponent implements OnInit {
         telefono: '',
         username: '',
         password: '',
-        roles: []
+        roles: [],
+        diaDescanso: 'DOMINGO'
       };
       this.selectedRoleId = '';
+      this.selectedCategoriaId = '';
+      this.selectedAreaIds = [];
     }
     this.showModal = true;
   }
@@ -111,6 +170,16 @@ export class PersonalComponent implements OnInit {
     } else {
       this.nuevoUsuario.roles = [];
     }
+
+    // Vincular Categoría
+    if (this.selectedCategoriaId) {
+      this.nuevoUsuario.categoria = { id: Number(this.selectedCategoriaId) };
+    } else {
+      this.nuevoUsuario.categoria = null;
+    }
+
+    // Vincular Áreas
+    this.nuevoUsuario.areas = this.selectedAreaIds.map(id => ({ id }));
 
     if (this.isEditMode && this.editingUserId) {
       this.http.put(`http://localhost:8080/api/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({

@@ -27,6 +27,15 @@ public class DataSeeder implements CommandLineRunner {
     UsuarioRepository usuarioRepository;
 
     @Autowired
+    com.asistencia.backend.repository.CategoriaRepository categoriaRepository;
+
+    @Autowired
+    com.asistencia.backend.repository.TurnoRepository turnoRepository;
+
+    @Autowired
+    com.asistencia.backend.repository.PlantillaHorarioRepository plantillaRepository;
+
+    @Autowired
     PasswordEncoder passwordEncoder;
 
     @Override
@@ -70,6 +79,70 @@ public class DataSeeder implements CommandLineRunner {
             rolRepository.save(new Rol("ROLE_OPERARIO"));
             rolRepository.save(new Rol("ROLE_VOLANTE"));
             System.out.println("Roles inicializados en la base de datos.");
+        }
+
+        // Inicializar Categorías Hospitalarias por defecto
+        if (categoriaRepository.count() == 0) {
+            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Limpieza Hospitalaria", "Personal encargado de higiene y limpieza de áreas"));
+            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Jardinería y Áreas Verdes", "Cuidado y mantenimiento de jardines y exteriores"));
+            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Mantenimiento Técnico", "Mantenimiento eléctrico, gasfitería e infraestructura"));
+            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Desinfección y Bioseguridad", "Protocolos de sanitización en áreas críticas"));
+            System.out.println("Categorías hospitalarias inicializadas.");
+        }
+
+        // Inicializar Turnos Hospitalarios por defecto
+        if (turnoRepository.count() == 0) {
+            com.asistencia.backend.models.Turno tManana = new com.asistencia.backend.models.Turno();
+            tManana.setNombre("Turno Mañana (Hospital)");
+            tManana.setHoraInicio(java.time.LocalTime.of(7, 0));
+            tManana.setHoraFin(java.time.LocalTime.of(15, 0));
+            tManana.setEsNocturno(false);
+            turnoRepository.save(tManana);
+
+            com.asistencia.backend.models.Turno tTarde = new com.asistencia.backend.models.Turno();
+            tTarde.setNombre("Turno Tarde (Hospital)");
+            tTarde.setHoraInicio(java.time.LocalTime.of(13, 0));
+            tTarde.setHoraFin(java.time.LocalTime.of(21, 0));
+            tTarde.setEsNocturno(false);
+            turnoRepository.save(tTarde);
+
+            com.asistencia.backend.models.Turno tNoche = new com.asistencia.backend.models.Turno();
+            tNoche.setNombre("Turno Noche (Guardia Hospitalaria)");
+            tNoche.setHoraInicio(java.time.LocalTime.of(19, 0));
+            tNoche.setHoraFin(java.time.LocalTime.of(7, 0));
+            tNoche.setEsNocturno(true);
+            turnoRepository.save(tNoche);
+
+            System.out.println("Turnos hospitalarios inicializados.");
+
+            // Inicializar Plantillas de Horarios predefinidas (RF08)
+            if (plantillaRepository.count() == 0) {
+                plantillaRepository.save(new com.asistencia.backend.models.PlantillaHorario(
+                    "Jardinería y Áreas Verdes 6x1", 
+                    "Turno mañana permanente y descanso dominical para puestos operativos de jardinería",
+                    tManana,
+                    "LUNES,MARTES,MIERCOLES,JUEVES,VIERNES,SABADO",
+                    "DOMINGO"
+                ));
+
+                plantillaRepository.save(new com.asistencia.backend.models.PlantillaHorario(
+                    "Limpieza General Hospitalaria 6x1", 
+                    "Horario matutino continuo con descanso dominical",
+                    tManana,
+                    "LUNES,MARTES,MIERCOLES,JUEVES,VIERNES,SABADO",
+                    "DOMINGO"
+                ));
+
+                plantillaRepository.save(new com.asistencia.backend.models.PlantillaHorario(
+                    "Guardia Nocturna Especializada", 
+                    "Turno nocturno de vigilancia y desinfección",
+                    tNoche,
+                    "LUNES,MIERCOLES,VIERNES",
+                    "MARTES"
+                ));
+
+                System.out.println("Plantillas de horarios predefinidos inicializadas.");
+            }
         }
 
         // Inicializar Usuario Admin

@@ -1,48 +1,88 @@
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-  <!-- Dashboard Cards -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col hover:shadow-md transition-shadow">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-gray-500 text-sm font-medium">Total Trabajadores</h3>
-      <div class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+<div class="space-y-6">
+  <!-- Tarjetas de Métricas -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <!-- Total Trabajadores -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-gray-500 text-sm font-medium">Total Trabajadores</h3>
+        <div class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+        </div>
       </div>
+      <div class="text-3xl font-bold text-gray-900">{{ loading ? '...' : totalTrabajadores }}</div>
+      <a routerLink="/dashboard/personal" class="text-blue-600 text-xs font-semibold mt-3 hover:underline flex items-center">
+        Ver plantilla &rarr;
+      </a>
     </div>
-    <div class="text-3xl font-bold text-gray-900">-</div>
-    <p class="text-green-600 text-sm font-medium mt-2 flex items-center">
-      Sin datos recientes
-    </p>
-  </div>
-  
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col hover:shadow-md transition-shadow">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-gray-500 text-sm font-medium">Asistencia Hoy</h3>
-      <div class="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+    
+    <!-- Asistencia Hoy -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-gray-500 text-sm font-medium">Marcaciones Hoy</h3>
+        <div class="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        </div>
       </div>
+      <div class="text-3xl font-bold text-gray-900">{{ loading ? '...' : asistenciasHoy }}</div>
+      <a routerLink="/dashboard/reportes" class="text-green-600 text-xs font-semibold mt-3 hover:underline flex items-center">
+        Ver tareo en vivo &rarr;
+      </a>
     </div>
-    <div class="text-3xl font-bold text-gray-900">-</div>
-    <p class="text-gray-500 text-sm font-medium mt-2">-</p>
+
+    <!-- Llegadas Tardías -->
+    <div class="bg-yellow-50/70 rounded-xl shadow-sm border border-yellow-100 p-6 flex flex-col hover:shadow-md transition-shadow">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-yellow-800 text-sm font-bold">Llegadas Tardías Hoy</h3>
+        <div class="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        </div>
+      </div>
+      <div class="text-3xl font-bold text-yellow-900">{{ loading ? '...' : tardanzasHoy }}</div>
+      <a routerLink="/dashboard/incidencias" class="text-yellow-700 text-xs font-semibold mt-3 hover:underline flex items-center">
+        Ver incidencias &rarr;
+      </a>
+    </div>
+
+    <!-- Sin Área Asignada (RF05) -->
+    <div class="bg-red-50/70 rounded-xl shadow-sm border border-red-100 p-6 flex flex-col hover:shadow-md transition-shadow"
+         [ngClass]="sinAreaCount > 0 ? 'ring-2 ring-red-300' : ''">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-red-800 text-sm font-bold">Sin Área Asignada (RF05)</h3>
+        <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+        </div>
+      </div>
+      <div class="text-3xl font-bold text-red-900">{{ loading ? '...' : sinAreaCount }}</div>
+      <a routerLink="/dashboard/personal" class="text-red-700 text-xs font-semibold mt-3 hover:underline flex items-center">
+        Asignar áreas ahora &rarr;
+      </a>
+    </div>
   </div>
 
-  <div class="bg-yellow-50 rounded-xl shadow-sm border border-yellow-100 p-6 flex flex-col hover:shadow-md transition-shadow">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-yellow-700 text-sm font-bold">Llegadas Tardías</h3>
-      <div class="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-600">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+  <!-- Alerta Prioritaria para el Supervisor: Trabajadores Sin Área -->
+  <div *ngIf="sinAreaCount > 0" class="bg-amber-50 border border-amber-200 rounded-xl p-5 shadow-sm">
+    <div class="flex items-start">
+      <div class="flex-shrink-0 text-amber-500 mt-0.5">
+        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+        </svg>
       </div>
-    </div>
-    <div class="text-3xl font-bold text-yellow-800">-</div>
-    <p class="text-yellow-700 text-sm font-medium mt-2 cursor-pointer hover:underline">Ver registro &rarr;</p>
-  </div>
-
-  <div class="bg-red-50 rounded-xl shadow-sm border border-red-100 p-6 flex flex-col hover:shadow-md transition-shadow">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-red-700 text-sm font-bold">Sin Área Asignada</h3>
-      <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-600">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+      <div class="ml-3 flex-1">
+        <h3 class="text-sm font-bold text-amber-800">
+          Atención: Hay {{ sinAreaCount }} trabajador(es) sin área hospitalaria asignada
+        </h3>
+        <p class="text-xs text-amber-700 mt-1">
+          Los operarios sin área hospitalaria no podrán asociar su sede para el control de geolocalización perimetral (RF13). Por favor asigna un área desde la gestión de personal.
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <span *ngFor="let u of usuariosSinArea" class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-white text-amber-800 border border-amber-300 shadow-2xs">
+            👤 {{ u.nombres }} {{ u.apellidos }} (DNI: {{ u.dni }})
+          </span>
+        </div>
       </div>
+      <a routerLink="/dashboard/personal" class="ml-4 whitespace-nowrap px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors">
+        Resolver en Personal
+      </a>
     </div>
-    <div class="text-3xl font-bold text-red-800">-</div>
-    <p class="text-red-700 text-sm font-medium mt-2 cursor-pointer hover:underline">Resolver ahora &rarr;</p>
   </div>
 </div>

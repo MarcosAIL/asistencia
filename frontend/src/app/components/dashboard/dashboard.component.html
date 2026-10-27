@@ -27,16 +27,16 @@
         </a>
       </div>
 
-      <!-- Módulo Personal -->
-      <div>
+      <!-- Módulo Personal (RF02) -->
+      <div *ngIf="isSupervisorOrAdmin()">
         <a routerLink="/dashboard/personal" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
           <svg class="w-5 h-5 mr-3 text-slate-400 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
           Personal
         </a>
       </div>
 
-      <!-- Módulo Horarios -->
-      <div>
+      <!-- Módulo Horarios (RF02) -->
+      <div *ngIf="isSupervisorOrAdmin()">
         <div class="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
           Horarios
@@ -46,13 +46,13 @@
             Turnos
           </a>
           <a routerLink="/dashboard/asignacion-turnos" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
-            Asignaciones
+            Planificación y Horarios
           </a>
         </div>
       </div>
 
       <!-- Módulo Control Supervisor -->
-      <div>
+      <div *ngIf="isSupervisorOrAdmin()">
         <div class="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
           Control Operativo
@@ -71,7 +71,7 @@
       </div>
 
       <!-- Módulo Seguridad -->
-      <div>
+      <div *ngIf="isAdmin()">
         <div class="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
           Seguridad
@@ -89,6 +89,9 @@
           <a routerLink="/dashboard/sedes" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
             Sedes
           </a>
+          <a routerLink="/dashboard/areas" routerLinkActive="bg-blue-600 text-white" class="flex items-center px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
+            Áreas de Trabajo
+          </a>
         </div>
       </div>
     </nav>
@@ -104,11 +107,48 @@
   <!-- Main Content -->
   <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
     <!-- Top Header -->
-    <header class="bg-white h-16 border-b border-gray-200 flex items-center justify-between px-6 lg:px-10 z-10">
+    <header class="bg-white h-16 border-b border-gray-200 flex items-center justify-between px-6 lg:px-10 z-10 relative">
       <div class="flex items-center">
         <h1 class="text-xl font-bold text-gray-800">Panel Principal</h1>
       </div>
-      <div class="flex items-center space-x-4">
+      <div class="flex items-center space-x-5">
+        <!-- Notificaciones de Incidencias para Supervisor / Admin (RF16) -->
+        <div class="relative" *ngIf="isSupervisorOrAdmin()">
+          <button (click)="toggleDropdownAlertas()" class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-full transition focus:outline-none" title="Alertas e incidencias operativas">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            <!-- Badge de Alertas no resueltas -->
+            <span *ngIf="totalAlertas > 0" class="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white shadow ring-2 ring-white animate-pulse">
+              {{ totalAlertas > 9 ? '9+' : totalAlertas }}
+            </span>
+          </button>
+
+          <!-- Dropdown Popup de Alertas -->
+          <div *ngIf="mostrarDropdownAlertas" class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-gray-200 z-50 overflow-hidden">
+            <div class="p-3.5 bg-slate-900 text-white flex justify-between items-center">
+              <span class="text-xs font-bold uppercase tracking-wider">Alertas Pendientes ({{ totalAlertas }})</span>
+              <button (click)="cerrarDropdownAlertas()" class="text-slate-400 hover:text-white text-xs">✕</button>
+            </div>
+            <div class="max-h-72 overflow-y-auto divide-y divide-gray-100">
+              <div *ngFor="let inc of alertasRecientes" class="p-3 hover:bg-gray-50 transition text-xs">
+                <div class="flex justify-between items-start mb-1">
+                  <span class="font-bold text-rose-700">{{ inc.tipo }}</span>
+                  <span class="text-[10px] text-gray-400">{{ inc.fechaReporte | date:'HH:mm' }}</span>
+                </div>
+                <p class="font-medium text-gray-800">{{ inc.usuario ? inc.usuario.nombres : '' }} {{ inc.usuario ? inc.usuario.apellidos : '' }}</p>
+                <p class="text-gray-500 text-[11px] mt-0.5 line-clamp-2">{{ inc.descripcion }}</p>
+              </div>
+              <div *ngIf="alertasRecientes.length === 0" class="p-6 text-center text-xs text-gray-500">
+                No hay alertas operativas pendientes.
+              </div>
+            </div>
+            <div class="p-2.5 bg-gray-50 border-t border-gray-100 text-center">
+              <a routerLink="/dashboard/incidencias" (click)="cerrarDropdownAlertas()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 block">
+                Ver todas las incidencias →
+              </a>
+            </div>
+          </div>
+        </div>
+
         <div class="text-right hidden sm:block">
           <p class="text-sm font-semibold text-gray-900">{{ currentUser.username }}</p>
           <p class="text-xs text-gray-500">{{ currentUser.roles.join(', ') }}</p>

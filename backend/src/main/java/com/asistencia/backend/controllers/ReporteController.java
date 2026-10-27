@@ -36,10 +36,15 @@ public class ReporteController {
     @Autowired
     private AsistenciaRepository asistenciaRepository;
 
-    // Calcular tareo de todos los usuarios para un mes específico (ej: 2026-08)
+    // Calcular tareo de todos los usuarios para un mes específico con filtros opcionales (RF20, RF21)
     @GetMapping("/tareo")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
-    public ResponseEntity<List<ReporteTareoDTO>> getTareoMensual(@RequestParam int year, @RequestParam int month) {
+    public ResponseEntity<List<ReporteTareoDTO>> getTareoMensual(
+            @RequestParam int year,
+            @RequestParam int month,
+            @RequestParam(required = false) Long sedeId,
+            @RequestParam(required = false) Long areaId,
+            @RequestParam(required = false) Long usuarioId) {
         List<Usuario> usuarios = usuarioRepository.findAll();
         List<ReporteTareoDTO> reporte = new ArrayList<>();
         
@@ -48,6 +53,25 @@ public class ReporteController {
         LocalDate end = anioMes.atEndOfMonth();
 
         for (Usuario u : usuarios) {
+            if (Boolean.TRUE.equals(u.getEliminado())) {
+                continue;
+            }
+            if (usuarioId != null && !u.getId().equals(usuarioId)) {
+                continue;
+            }
+            if (areaId != null) {
+                boolean matchesArea = u.getAreas() != null && u.getAreas().stream().anyMatch(a -> a.getId().equals(areaId));
+                if (!matchesArea) {
+                    continue;
+                }
+            }
+            if (sedeId != null) {
+                boolean matchesSede = u.getAreas() != null && u.getAreas().stream().anyMatch(a -> a.getSede() != null && a.getSede().getId().equals(sedeId));
+                if (!matchesSede) {
+                    continue;
+                }
+            }
+
             List<AsignacionTurno> asignaciones = asignacionTurnoRepository.findByUsuarioAndFechaBetween(u, start, end);
             List<Asistencia> asistencias = asistenciaRepository.findByUsuarioAndFechaBetween(u, start, end);
             
@@ -62,6 +86,7 @@ public class ReporteController {
             long minsTardanza = 0;
             double horasTrabajadas = 0.0;
             double horasEsperadas = 0.0;
+            double horasExtras = 0.0;
             
             dto.setDiasAsignados(asignaciones.size());
             dto.setDiasAsistidos(asistencias.size());
@@ -89,11 +114,14 @@ public class ReporteController {
                         minsTardanza += diff;
                     }
                     
-                    // Calcular horas trabajadas reales
+                    // Calcular horas trabajadas reales y horas extras (RF20)
                     if (a.getHoraSalida() != null) {
                         long workedMins = ChronoUnit.MINUTES.between(a.getHoraEntrada(), a.getHoraSalida());
                         if (workedMins < 0) workedMins += 24 * 60;
                         horasTrabajadas += (workedMins / 60.0);
+                        if (workedMins > expectedMins) {
+                            horasExtras += ((workedMins - expectedMins) / 60.0);
+                        }
                     }
                 }
             }
@@ -103,6 +131,7 @@ public class ReporteController {
             dto.setTotalMinutosTardanza(minsTardanza);
             dto.setHorasEsperadas(Math.round(horasEsperadas * 100.0) / 100.0);
             dto.setHorasTrabajadasReal(Math.round(horasTrabajadas * 100.0) / 100.0);
+            dto.setHorasExtras(Math.round(horasExtras * 100.0) / 100.0);
             
             reporte.add(dto);
         }
@@ -110,30 +139,35 @@ public class ReporteController {
         return ResponseEntity.ok(reporte);
     }
     
-    // RF21: Exportar a CSV (Excel compatible)
+    // RF21: Exportar a CSV (Excel compatible) con filtros y horas extras
     @GetMapping("/exportar/csv")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
-    public ResponseEntity<byte[]> exportarCsv(@RequestParam int year, @RequestParam int month) {
-        List<ReporteTareoDTO> datos = getTareoMensual(year, month).getBody();
+    public ResponseEntity<byte[]> exportarCsv(
+            @RequestParam int year,
+            @RequestParam int month,
+            @RequestParam(required = false) Long sedeId,
+            @RequestParam(required = false) Long areaId,
+            @RequestParam(required = false) Long usuarioId) {
+        List<ReporteTareoDTO> datos = getTareoMensual(year, month, sedeId, areaId, usuarioId).getBody();
         
         StringBuilder csvBuilder = new StringBuilder();
-        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales\n");
+        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras\n");
         
         if (datos != null) {
             for (ReporteTareoDTO d : datos) {
-                csvBuilder.append(String.format("%s,%s,%s,%d,%d,%d,%d,%d,%.2f,%.2f\n",
+                csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
                     d.getDni(), d.getNombres(), d.getApellidos(),
                     d.getDiasAsignados(), d.getDiasAsistidos(), d.getFaltas(),
                     d.getTardanzas(), d.getTotalMinutosTardanza(),
-                    d.getHorasEsperadas(), d.getHorasTrabajadasReal()
+                    d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()
                 ));
             }
         }
         
-        byte[] csvBytes = csvBuilder.toString().getBytes();
+        byte[] csvBytes = csvBuilder.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
         
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType("text/csv"));
+        headers.setContentType(MediaType.parseMediaType("text/csv; charset=UTF-8"));
         headers.setContentDispositionFormData("attachment", "tareo_" + year + "_" + month + ".csv");
         headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
         

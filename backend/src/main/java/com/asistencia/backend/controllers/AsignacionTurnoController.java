@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,6 +46,35 @@ public class AsignacionTurnoController {
         return asignacionRepository.findByUsuario(usuario);
     }
 
+    @GetMapping("/volantes")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public List<AsignacionTurno> getAsignacionesVolantes() {
+        return asignacionRepository.findAll().stream()
+                .filter(a -> a.getUsuario() != null && a.getUsuario().getRoles().stream()
+                        .anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre())))
+                .toList();
+    }
+
+    private String obtenerNombreDiaSemana(java.time.DayOfWeek dayOfWeek) {
+        return switch (dayOfWeek) {
+            case MONDAY -> "LUNES";
+            case TUESDAY -> "MARTES";
+            case WEDNESDAY -> "MIERCOLES";
+            case THURSDAY -> "JUEVES";
+            case FRIDAY -> "VIERNES";
+            case SATURDAY -> "SABADO";
+            case SUNDAY -> "DOMINGO";
+        };
+    }
+
+    private boolean esDiaDescanso(LocalDate fecha, String diaConfigurado) {
+        if (diaConfigurado == null || diaConfigurado.trim().isEmpty()) {
+            return false;
+        }
+        String diaFecha = obtenerNombreDiaSemana(fecha.getDayOfWeek());
+        return diaFecha.equalsIgnoreCase(diaConfigurado.trim());
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> createAsignacion(@RequestBody AsignacionTurnoRequest req) {
@@ -54,11 +84,25 @@ public class AsignacionTurnoController {
         if (usuarioOpt.isEmpty() || turnoOpt.isEmpty()) {
             return ResponseEntity.badRequest().body("Usuario o Turno no válidos");
         }
+        Usuario usuario = usuarioOpt.get();
+
+        // RF10: Advertencia restrictiva para personal volante en su día de descanso
+        boolean esVolante = usuario.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
+        String diaDescanso = usuario.getDiaDescanso() != null ? usuario.getDiaDescanso() : (esVolante ? "MARTES" : null);
+
+        if (diaDescanso != null && esDiaDescanso(req.getFecha(), diaDescanso)) {
+            if (req.getJustificacion() == null || req.getJustificacion().trim().isEmpty()) {
+                return ResponseEntity.badRequest().body("ADVERTENCIA_RESTRICTIVA: La fecha " + req.getFecha() 
+                        + " coincide con el día de descanso preferencial (" + diaDescanso + ") del trabajador "
+                        + usuario.getNombres() + ". Se requiere una justificación obligatoria para programar este turno (RF10).");
+            }
+        }
 
         AsignacionTurno asignacion = new AsignacionTurno();
-        asignacion.setUsuario(usuarioOpt.get());
+        asignacion.setUsuario(usuario);
         asignacion.setTurno(turnoOpt.get());
         asignacion.setFecha(req.getFecha());
+        asignacion.setJustificacion(req.getJustificacion());
 
         if (req.getSedeOverrideId() != null) {
             sedeRepository.findById(req.getSedeOverrideId()).ifPresent(asignacion::setSedeOverride);
@@ -69,6 +113,120 @@ public class AsignacionTurnoController {
 
         asignacionRepository.save(asignacion);
         return ResponseEntity.ok("Asignación de turno creada exitosamente!");
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> updateAsignacion(@PathVariable Long id, @RequestBody AsignacionTurnoRequest req) {
+        Optional<AsignacionTurno> asigOpt = asignacionRepository.findById(id);
+        if (asigOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Optional<Usuario> usuarioOpt = usuarioRepository.findById(req.getUsuarioId());
+        Optional<Turno> turnoOpt = turnoRepository.findById(req.getTurnoId());
+        if (usuarioOpt.isEmpty() || turnoOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body("Usuario o Turno no válidos");
+        }
+        Usuario usuario = usuarioOpt.get();
+
+        boolean esVolante = usuario.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
+        String diaDescanso = usuario.getDiaDescanso() != null ? usuario.getDiaDescanso() : (esVolante ? "MARTES" : null);
+
+        if (diaDescanso != null && esDiaDescanso(req.getFecha(), diaDescanso)) {
+            if (req.getJustificacion() == null || req.getJustificacion().trim().isEmpty()) {
+                return ResponseEntity.badRequest().body("ADVERTENCIA_RESTRICTIVA: La fecha " + req.getFecha() 
+                        + " coincide con el día de descanso preferencial (" + diaDescanso + ") del trabajador "
+                        + usuario.getNombres() + ". Se requiere una justificación obligatoria para programar este turno (RF10).");
+            }
+        }
+
+        AsignacionTurno asignacion = asigOpt.get();
+        asignacion.setUsuario(usuario);
+        asignacion.setTurno(turnoOpt.get());
+        asignacion.setFecha(req.getFecha());
+        asignacion.setJustificacion(req.getJustificacion());
+
+        if (req.getSedeOverrideId() != null) {
+            sedeRepository.findById(req.getSedeOverrideId()).ifPresent(asignacion::setSedeOverride);
+        } else {
+            asignacion.setSedeOverride(null);
+        }
+
+        if (req.getAreaOverrideId() != null) {
+            areaRepository.findById(req.getAreaOverrideId()).ifPresent(asignacion::setAreaOverride);
+        } else {
+            asignacion.setAreaOverride(null);
+        }
+
+        asignacionRepository.save(asignacion);
+        return ResponseEntity.ok("Asignación de turno actualizada exitosamente!");
+    }
+
+    @PostMapping("/masiva")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> planificarMasiva(@jakarta.validation.Valid @RequestBody com.asistencia.backend.payload.request.PlanificacionMasivaRequest req) {
+        if (req.getFechaInicio().isAfter(req.getFechaFin())) {
+            return ResponseEntity.badRequest().body("La fecha de inicio no puede ser posterior a la fecha de fin.");
+        }
+
+        Optional<Area> areaOpt = areaRepository.findById(req.getAreaId());
+        Optional<Turno> turnoOpt = turnoRepository.findById(req.getTurnoId());
+        if (areaOpt.isEmpty() || turnoOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body("Área o Turno no válidos");
+        }
+        Area area = areaOpt.get();
+        Turno turno = turnoOpt.get();
+
+        // Obtener todos los trabajadores que pertenezcan a esta área
+        List<Usuario> usuariosDelArea = usuarioRepository.findByEliminadoFalse().stream()
+                .filter(u -> u.getActivo() != null && u.getActivo())
+                .filter(u -> u.getAreas() != null && u.getAreas().stream().anyMatch(a -> a.getId().equals(area.getId())))
+                .toList();
+
+        if (usuariosDelArea.isEmpty()) {
+            return ResponseEntity.badRequest().body("No se encontraron trabajadores asignados al área: " + area.getNombre());
+        }
+
+        int creadas = 0;
+        int omitidasPorDescanso = 0;
+
+        for (Usuario user : usuariosDelArea) {
+            boolean esVolante = user.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
+            String diaDescanso = user.getDiaDescanso() != null ? user.getDiaDescanso() : (esVolante ? "MARTES" : "DOMINGO");
+
+            LocalDate fechaActual = req.getFechaInicio();
+            while (!fechaActual.isAfter(req.getFechaFin())) {
+                boolean coincideDescanso = esDiaDescanso(fechaActual, diaDescanso);
+
+                if (coincideDescanso && Boolean.TRUE.equals(req.getOmitirDiasDescanso())) {
+                    omitidasPorDescanso++;
+                    fechaActual = fechaActual.plusDays(1);
+                    continue;
+                }
+
+                // Si no existe asignación previa para ese día, crearla
+                Optional<AsignacionTurno> existente = asignacionRepository.findByUsuarioAndFecha(user, fechaActual);
+                if (existente.isEmpty()) {
+                    AsignacionTurno nueva = new AsignacionTurno();
+                    nueva.setUsuario(user);
+                    nueva.setTurno(turno);
+                    nueva.setFecha(fechaActual);
+                    nueva.setAreaOverride(area);
+                    nueva.setSedeOverride(area.getSede());
+                    if (coincideDescanso) {
+                        nueva.setJustificacion(req.getJustificacion() != null ? req.getJustificacion() : "Programación masiva en descanso autorizada");
+                    }
+                    asignacionRepository.save(nueva);
+                    creadas++;
+                }
+
+                fechaActual = fechaActual.plusDays(1);
+            }
+        }
+
+        return ResponseEntity.ok("Planificación masiva completada: " + creadas + " asignaciones creadas. "
+                + (omitidasPorDescanso > 0 ? "(" + omitidasPorDescanso + " días de descanso omitidos respetando jornada)." : ""));
     }
 
     @DeleteMapping("/{id}")
