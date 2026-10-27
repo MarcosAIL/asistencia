@@ -50,6 +50,7 @@ export class AsignacionTurnosComponent implements OnInit {
   // Formulario Planificación Masiva por Área (RF07)
   masivaForm: any = {
     areaId: null,
+    plantillaId: null,
     turnoId: null,
     fechaInicio: new Date().toISOString().split('T')[0],
     fechaFin: new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0],
@@ -305,7 +306,20 @@ export class AsignacionTurnosComponent implements OnInit {
     );
   }
 
+  // RF08: la plantilla fija el turno y los días laborables (el backend omite los días no laborables)
+  get plantillaMasivaSeleccionada(): PlantillaHorario | undefined {
+    return this.plantillas.find(p => p.id === this.masivaForm.plantillaId);
+  }
+
+  onPlantillaMasivaChange(): void {
+    const plantilla = this.plantillaMasivaSeleccionada;
+    if (plantilla) {
+      this.aplicarPlantillaAMasiva(plantilla);
+    }
+  }
+
   aplicarPlantillaAMasiva(plantilla: PlantillaHorario): void {
+    this.masivaForm.plantillaId = plantilla.id;
     this.masivaForm.turnoId = plantilla.turno.id;
     this.masivaForm.omitirDiasDescanso = true;
   }

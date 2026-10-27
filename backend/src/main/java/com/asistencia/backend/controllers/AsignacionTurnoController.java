@@ -11,7 +11,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.text.Normalizer;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
@@ -33,6 +36,9 @@ public class AsignacionTurnoController {
 
     @Autowired
     private AreaRepository areaRepository;
+
+    @Autowired
+    private PlantillaHorarioRepository plantillaRepository;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
@@ -79,6 +85,11 @@ public class AsignacionTurnoController {
             case SATURDAY -> "SABADO";
             case SUNDAY -> "DOMINGO";
         };
+    }
+
+    // "Miércoles" -> "MIERCOLES": mismo formato que obtenerNombreDiaSemana
+    private String normalizarDia(String dia) {
+        return Normalizer.normalize(dia.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toUpperCase();
     }
 
     private boolean esDiaDescanso(LocalDate fecha, String diaConfigurado) {
@@ -196,6 +207,23 @@ public class AsignacionTurnoController {
             return ResponseEntity.badRequest().body("La fecha de inicio no puede ser posterior a la fecha de fin.");
         }
 
+        // RF08: con plantilla, el turno y los días laborables los define la plantilla
+        PlantillaHorario plantilla = null;
+        Set<String> diasLaborables = null;
+        if (req.getPlantillaId() != null) {
+            plantilla = plantillaRepository.findById(req.getPlantillaId()).orElse(null);
+            if (plantilla == null || !Boolean.TRUE.equals(plantilla.getActiva())) {
+                return ResponseEntity.badRequest().body("La plantilla de horario seleccionada no existe o está inactiva.");
+            }
+            req.setTurnoId(plantilla.getTurno().getId());
+            if (plantilla.getDiasLaborables() != null && !plantilla.getDiasLaborables().isBlank()) {
+                diasLaborables = new HashSet<>();
+                for (String d : plantilla.getDiasLaborables().split(",")) {
+                    if (!d.isBlank()) diasLaborables.add(normalizarDia(d));
+                }
+            }
+        }
+
         Optional<Area> areaOpt = areaRepository.findById(req.getAreaId());
         Optional<Turno> turnoOpt = turnoRepository.findById(req.getTurnoId());
         if (areaOpt.isEmpty() || turnoOpt.isEmpty()) {
@@ -216,6 +244,7 @@ public class AsignacionTurnoController {
 
         int creadas = 0;
         int omitidasPorDescanso = 0;
+        int omitidasPorPlantilla = 0;
         List<String> jardinerosExcluidos = new java.util.ArrayList<>();
         boolean turnoEsManana = ReglaJardineria.esTurnoManana(turno);
 
@@ -233,6 +262,13 @@ public class AsignacionTurnoController {
 
             LocalDate fechaActual = req.getFechaInicio();
             while (!fechaActual.isAfter(req.getFechaFin())) {
+                // RF08: los días que la plantilla no marca como laborables no se programan
+                if (diasLaborables != null && !diasLaborables.contains(obtenerNombreDiaSemana(fechaActual.getDayOfWeek()))) {
+                    omitidasPorPlantilla++;
+                    fechaActual = fechaActual.plusDays(1);
+                    continue;
+                }
+
                 boolean coincideDescanso = esDiaDescanso(fechaActual, diaDescanso);
 
                 if (coincideDescanso && (esJardinero || Boolean.TRUE.equals(req.getOmitirDiasDescanso()))) {
@@ -262,6 +298,7 @@ public class AsignacionTurnoController {
         }
 
         return ResponseEntity.ok("Planificación masiva completada: " + creadas + " asignaciones creadas. "
+                + (plantilla != null ? "Plantilla aplicada: " + plantilla.getNombre() + " (" + omitidasPorPlantilla + " días no laborables omitidos). " : "")
                 + (omitidasPorDescanso > 0 ? "(" + omitidasPorDescanso + " días de descanso omitidos respetando jornada). " : "")
                 + (jardinerosExcluidos.isEmpty() ? "" : "Excluidos por régimen de Jardinería (solo turno mañana, RN-03): "
                         + String.join(", ", jardinerosExcluidos) + "."));

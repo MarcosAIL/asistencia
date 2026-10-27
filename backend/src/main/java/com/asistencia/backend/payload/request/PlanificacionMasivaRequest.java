@@ -18,6 +18,8 @@ public class PlanificacionMasivaRequest {
     @NotNull(message = "La fecha de fin es obligatoria")
     private LocalDate fechaFin;
 
+    private Long plantillaId; // Opcional (RF08): si se envía, se usa su turno y solo sus días laborables
+
     private String justificacion; // Para programaciones especiales o que incluyan descansos
     private Boolean omitirDiasDescanso = true; // Por defecto no se asigna en días de descanso del personal
 }
