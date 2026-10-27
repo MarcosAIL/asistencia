@@ -5,7 +5,7 @@
       <div>
         <h2 class="text-xl font-bold text-gray-900">Control Manual de Asistencia y Auditoría Inmutable</h2>
         <p class="text-sm text-gray-500 mt-1">
-          Gestión de correcciones de asistencia (RF17) y trazabilidad forense inmutable de modificaciones (RF18).
+          Gestión de correcciones de asistencia y trazabilidad forense inmutable de modificaciones.
         </p>
       </div>
 
@@ -13,7 +13,7 @@
         <button *ngIf="activeTab === 'asistencias'" (click)="openCreateModal()"
                 class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-          Nueva Asistencia Manual (RF17)
+          Nueva Asistencia Manual
         </button>
       </div>
     </div>
@@ -32,7 +32,7 @@
               [ngClass]="activeTab === 'auditoria' ? 'border-indigo-600 text-indigo-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
               class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-        Historial de Auditoría Inmutable (RF18)
+        Historial de Auditoría Inmutable
         <span class="ml-1.5 py-0.5 px-2 rounded-full text-xs bg-indigo-50 text-indigo-700 font-bold">{{ auditorias.length }}</span>
       </button>
 
@@ -40,7 +40,7 @@
               [ngClass]="activeTab === 'accesos' ? 'border-emerald-600 text-emerald-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
               class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-        Auditoría de Inicios de Sesión (RF19)
+        Auditoría de Inicios de Sesión
         <span class="ml-1.5 py-0.5 px-2 rounded-full text-xs bg-emerald-50 text-emerald-700 font-bold">{{ auditoriasAccesos.length }}</span>
       </button>
     </div>
@@ -209,7 +209,7 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
         </div>
         <div>
-          <h4 class="text-sm font-bold text-emerald-950">Registro Forense de Accesos al Sistema (RF19)</h4>
+          <h4 class="text-sm font-bold text-emerald-950">Registro Forense de Accesos al Sistema</h4>
           <p class="text-xs text-emerald-700">Monitoreo inmutable de intentos de autenticación exitosos y fallidos con dirección IP y User-Agent.</p>
         </div>
       </div>
@@ -322,7 +322,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria (Auditoría RF18) *</label>
+          <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria *</label>
           <textarea name="motivoCambio" [(ngModel)]="form.motivoCambio" required rows="3"
                     class="block w-full border border-red-300 rounded-lg p-2 text-sm focus:ring-red-500 focus:border-red-500"
                     placeholder="Detalla obligatoriamente la causa que motiva el cambio..."></textarea>
@@ -346,7 +346,7 @@
   <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
     <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
       <h3 class="text-lg font-bold text-gray-900">
-        Registrar Asistencia Manual desde Cero (RF17)
+        Registrar Asistencia Manual desde Cero
       </h3>
       <button (click)="closeCreateModal()" class="text-gray-400 hover:text-gray-500 focus:outline-none">
         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

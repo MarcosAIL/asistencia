@@ -38,7 +38,7 @@ export class PersonalComponent implements OnInit {
 
   diasSemana = [
     { value: 'LUNES', label: 'Lunes' },
-    { value: 'MARTES', label: 'Martes (Típico Volante RF10)' },
+    { value: 'MARTES', label: 'Martes (típico de volante)' },
     { value: 'MIERCOLES', label: 'Miércoles' },
     { value: 'JUEVES', label: 'Jueves' },
     { value: 'VIERNES', label: 'Viernes' },

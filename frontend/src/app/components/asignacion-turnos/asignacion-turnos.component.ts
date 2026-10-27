@@ -227,7 +227,7 @@ export class AsignacionTurnosComponent implements OnInit {
     this.errorMessage = '';
 
     if (this.esDiaDescansoDetectado && (!this.form.justificacion || this.form.justificacion.trim() === '')) {
-      this.errorMessage = `¡ATENCIÓN RESTRICTIVA (RF10)! La fecha seleccionada coincide con el día de descanso preferencial (${this.diaDescansoTrabajador}) del trabajador volante. Debes ingresar obligatoriamente una justificación detallada antes de continuar.`;
+      this.errorMessage = `¡ATENCIÓN RESTRICTIVA! La fecha seleccionada coincide con el día de descanso preferencial (${this.diaDescansoTrabajador}) del trabajador volante. Debes ingresar obligatoriamente una justificación detallada antes de continuar.`;
       return;
     }
 

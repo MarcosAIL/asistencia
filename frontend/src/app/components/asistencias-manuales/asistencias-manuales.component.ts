@@ -143,7 +143,7 @@ export class AsistenciasManualesComponent implements OnInit {
   saveModificacion(): void {
     if (!this.form.motivoCambio || this.form.motivoCambio.trim() === '') {
       this.isError = true;
-      this.message = 'Debe ingresar un motivo de justificación (Auditoría obligatoria RF18).';
+      this.message = 'Debe ingresar un motivo de justificación (auditoría obligatoria).';
       return;
     }
 
@@ -193,7 +193,7 @@ export class AsistenciasManualesComponent implements OnInit {
     }
     if (!this.createForm.motivoJustificacion || this.createForm.motivoJustificacion.trim() === '') {
       this.isError = true;
-      this.message = 'El motivo de justificación es mandatorio para registro manual (RF17/RF18).';
+      this.message = 'El motivo de justificación es mandatorio para registro manual.';
       return;
     }
 

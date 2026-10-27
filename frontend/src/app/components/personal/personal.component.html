@@ -173,14 +173,14 @@
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Categoría Laboral (RF01)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Categoría Laboral</label>
             <select name="categoria" [(ngModel)]="selectedCategoriaId" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-purple-500 focus:border-purple-500 sm:text-sm rounded-lg border">
               <option value="">-- Sin categoría --</option>
               <option *ngFor="let cat of categoriasList" [value]="cat.id">{{ cat.nombre }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Día Descanso Preferencial (RF10)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Día Descanso Preferencial</label>
             <select name="diaDescanso" [(ngModel)]="nuevoUsuario.diaDescanso" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-amber-500 focus:border-amber-500 sm:text-sm rounded-lg border">
               <option *ngFor="let d of diasSemana" [value]="d.value">{{ d.label }}</option>
             </select>

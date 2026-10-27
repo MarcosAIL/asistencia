@@ -47,7 +47,7 @@
     <div class="bg-red-50/70 rounded-xl shadow-sm border border-red-100 p-6 flex flex-col hover:shadow-md transition-shadow"
          [ngClass]="sinAreaCount > 0 ? 'ring-2 ring-red-300' : ''">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-red-800 text-sm font-bold">Sin Área Asignada (RF05)</h3>
+        <h3 class="text-red-800 text-sm font-bold">Sin Área Asignada</h3>
         <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-600">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
         </div>
@@ -72,7 +72,7 @@
           Atención: Hay {{ sinAreaCount }} trabajador(es) sin área hospitalaria asignada
         </h3>
         <p class="text-xs text-amber-700 mt-1">
-          Los operarios sin área hospitalaria no podrán asociar su sede para el control de geolocalización perimetral (RF13). Por favor asigna un área desde la gestión de personal.
+          Los operarios sin área hospitalaria no podrán asociar su sede para el control de geolocalización perimetral. Por favor asigna un área desde la gestión de personal.
         </p>
         <div class="mt-3 flex flex-wrap gap-2">
           <span *ngFor="let u of usuariosSinArea" class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-white text-amber-800 border border-amber-300 shadow-2xs">

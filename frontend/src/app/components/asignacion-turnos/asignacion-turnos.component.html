@@ -5,7 +5,7 @@
       <div>
         <h2 class="text-xl font-bold text-gray-900">Gestión de Horarios y Planificación Hospitalaria</h2>
         <p class="text-sm text-gray-500 mt-1">
-          Planificación por área (RF07), plantillas estándar (RF08), personal volante (RF09) y control de descansos (RF10).
+          Planificación por área, plantillas estándar, personal volante y control de descansos.
         </p>
       </div>
 
@@ -32,7 +32,7 @@
               [ngClass]="activeTab === 'volantes' ? 'border-amber-600 text-amber-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
               class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-        Personal Volante (RF09 / RF10)
+        Personal Volante
         <span class="py-0.5 px-2 rounded-full text-xs bg-amber-100 text-amber-800 font-bold">{{ asignacionesVolantes.length }}</span>
       </button>
 
@@ -40,14 +40,14 @@
               [ngClass]="activeTab === 'masiva' ? 'border-emerald-600 text-emerald-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
               class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
-        Planificación Masiva por Área (RF07)
+        Planificación Masiva por Área
       </button>
 
       <button (click)="switchTab('plantillas')"
               [ngClass]="activeTab === 'plantillas' ? 'border-purple-600 text-purple-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
               class="py-3 px-1 border-b-2 text-sm flex items-center gap-2 whitespace-nowrap transition-colors">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path></svg>
-        Plantillas de Horarios (RF08)
+        Plantillas de Horarios
         <span class="py-0.5 px-2 rounded-full text-xs bg-purple-100 text-purple-800 font-bold">{{ plantillas.length }}</span>
       </button>
     </div>
@@ -127,7 +127,7 @@
         <div *ngIf="esDiaDescansoDetectado" class="p-4 bg-amber-50 rounded-xl border border-amber-300 space-y-2">
           <div class="flex items-center text-amber-800 font-bold text-sm">
             <svg class="w-5 h-5 mr-2 text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
-            ADVERTENCIA RESTRICTIVA: Programación en Día de Descanso (RF10)
+            ADVERTENCIA RESTRICTIVA: Programación en Día de Descanso
           </div>
           <p class="text-xs text-amber-700">
             La fecha seleccionada corresponde al día de descanso preferencial (<strong class="uppercase">{{ diaDescansoTrabajador }}</strong>) de este trabajador volante. Para evitar infracciones laborales, la asignación exige una justificación detallada y obligatoria.
@@ -236,7 +236,7 @@
           <h3 class="text-sm font-bold text-amber-900">Módulo Especializado: Reasignación de Personal Volante</h3>
           <p class="text-xs text-amber-700 mt-1">
             Los volantes cubren contingencias y rotan diariamente entre diferentes sedes y áreas hospitalarias. 
-            Su día preferencial de descanso está protegido por normativa (RF10).
+            Su día preferencial de descanso está protegido por normativa.
           </p>
         </div>
       </div>
@@ -281,7 +281,7 @@
               <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Turno</th>
               <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Sede Asignada</th>
               <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Área Asignada</th>
-              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Justificación en Descanso (RF10)</th>
+              <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Justificación en Descanso</th>
               <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Acción</th>
             </tr>
           </thead>
