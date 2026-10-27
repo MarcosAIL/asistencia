@@ -88,9 +88,9 @@ public class ReporteController {
             double horasEsperadas = 0.0;
             double horasExtras = 0.0;
             
+            int diasAsistidos = 0;
             dto.setDiasAsignados(asignaciones.size());
-            dto.setDiasAsistidos(asistencias.size());
-            
+
             for (AsignacionTurno asig : asignaciones) {
                 Turno turno = asig.getTurno();
                 // Horas esperadas por día
@@ -107,10 +107,14 @@ public class ReporteController {
                     faltas++;
                 } else {
                     Asistencia a = asistHoy.get();
+                    // Solo cuenta como asistido si marcó entrada (las filas FALTA del scheduler no tienen entrada)
+                    diasAsistidos++;
                     // Calcular tardanzas
-                    if (a.getHoraEntrada().isAfter(turno.getHoraInicio())) {
+                    long diff = ChronoUnit.MINUTES.between(turno.getHoraInicio(), a.getHoraEntrada());
+                    // Turno nocturno: una entrada pasada la medianoche (ej. 00:30 para turno de 19:00) es tardanza del día anterior
+                    if (diff < -12 * 60) diff += 24 * 60;
+                    if (diff > 0) {
                         tardanzas++;
-                        long diff = ChronoUnit.MINUTES.between(turno.getHoraInicio(), a.getHoraEntrada());
                         minsTardanza += diff;
                     }
                     
@@ -126,6 +130,7 @@ public class ReporteController {
                 }
             }
             
+            dto.setDiasAsistidos(diasAsistidos);
             dto.setFaltas(faltas);
             dto.setTardanzas(tardanzas);
             dto.setTotalMinutosTardanza(minsTardanza);
@@ -150,13 +155,14 @@ public class ReporteController {
             @RequestParam(required = false) Long usuarioId) {
         List<ReporteTareoDTO> datos = getTareoMensual(year, month, sedeId, areaId, usuarioId).getBody();
         
-        StringBuilder csvBuilder = new StringBuilder();
+        // BOM UTF-8 para que Excel muestre bien las tildes y la ñ
+        StringBuilder csvBuilder = new StringBuilder("\uFEFF");
         csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras\n");
-        
+
         if (datos != null) {
             for (ReporteTareoDTO d : datos) {
                 csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
-                    d.getDni(), d.getNombres(), d.getApellidos(),
+                    csvCampo(d.getDni()), csvCampo(d.getNombres()), csvCampo(d.getApellidos()),
                     d.getDiasAsignados(), d.getDiasAsistidos(), d.getFaltas(),
                     d.getTardanzas(), d.getTotalMinutosTardanza(),
                     d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()
@@ -172,5 +178,14 @@ public class ReporteController {
         headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
         
         return ResponseEntity.ok().headers(headers).body(csvBytes);
+    }
+
+    // Encierra el campo entre comillas si contiene separador, comillas o saltos de línea
+    private String csvCampo(String valor) {
+        if (valor == null) return "";
+        if (valor.contains(",") || valor.contains("\"") || valor.contains("\n")) {
+            return "\"" + valor.replace("\"", "\"\"") + "\"";
+        }
+        return valor;
     }
 }

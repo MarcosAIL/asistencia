@@ -4,7 +4,9 @@ import com.asistencia.backend.models.*;
 import com.asistencia.backend.payload.request.MarcacionRequest;
 import com.asistencia.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,7 +23,13 @@ import java.util.*;
 @RequestMapping("/api/marcacion")
 public class MarcacionController {
 
-    private static final String QR_SECRET = "Hospital_Asistencia_Dynamic_QR_Secret_Key_2026!";
+    // Secreto HMAC del QR dinámico, configurable en application.properties (RF11)
+    @Value("${qr.secret}")
+    private String qrSecret;
+
+    // Solo para pruebas locales: acepta tokens estáticos (VALID_QR_CODE, SEDE_*). Debe ser false en producción.
+    @Value("${qr.permitir-tokens-prueba:false}")
+    private boolean permitirTokensPrueba;
 
     @Autowired
     private UsuarioRepository usuarioRepository;
@@ -50,7 +58,7 @@ public class MarcacionController {
     private String generarHmac(String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            SecretKeySpec key = new SecretKeySpec(QR_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+            SecretKeySpec key = new SecretKeySpec(qrSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
             mac.init(key);
             byte[] hash = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
@@ -61,8 +69,8 @@ public class MarcacionController {
 
     private boolean validarTokenQR(String token, Long expectedSedeId) {
         if (token == null || token.isBlank()) return false;
-        // Permitir tokens de prueba o códigos estáticos de contingencia
-        if (token.equals("VALID_QR_CODE") || token.startsWith("SEDE_")) return true;
+        // Tokens estáticos de prueba, solo si se habilitan explícitamente en la configuración
+        if (token.equals("VALID_QR_CODE") || token.startsWith("SEDE_")) return permitirTokensPrueba;
         
         try {
             byte[] decoded = Base64.getUrlDecoder().decode(token);
@@ -84,7 +92,8 @@ public class MarcacionController {
                 return false;
             }
 
-            if (expectedSedeId != null && sedeId != 0L && !expectedSedeId.equals(sedeId)) {
+            // Si el trabajador tiene sede, el QR debe ser exactamente el de esa sede (un QR genérico sedeId=0 no sirve)
+            if (expectedSedeId != null && !expectedSedeId.equals(sedeId)) {
                 return false;
             }
             return true;
@@ -94,7 +103,9 @@ public class MarcacionController {
     }
 
     // RF11: Endpoint para generar token dinámico rotativo
+    // Solo el kiosco/supervisor muestra el QR; un operario no debe poder generarse su propio código
     @GetMapping("/qr-dinamico")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> obtenerQrDinamico(@RequestParam(required = false) Long sedeId) {
         long sId = sedeId != null ? sedeId : 0L;
         long timestamp = System.currentTimeMillis();
@@ -120,8 +131,14 @@ public class MarcacionController {
         }
         Usuario usuario = usuarioOpt.get();
 
+        String tipo = request.getTipo() != null ? request.getTipo().trim().toUpperCase() : "";
+        if (!tipo.equals("ENTRADA") && !tipo.equals("SALIDA")) {
+            return ResponseEntity.badRequest().body("Tipo de marcación inválido.");
+        }
+
         LocalDate hoy = LocalDate.now();
         LocalTime ahora = LocalTime.now();
+        LocalDateTime ahoraDT = LocalDateTime.of(hoy, ahora);
 
         // 1. Identificar Asignación de Turno y fecha de asistencia (con soporte nocturno RF12)
         AsignacionTurno asignacion = null;
@@ -129,7 +146,28 @@ public class MarcacionController {
         Asistencia asistencia = null;
         LocalDate fechaAsistencia = hoy;
 
-        if (request.getTipo().equalsIgnoreCase("SALIDA")) {
+        if (tipo.equals("ENTRADA")) {
+            // RF12: entrada pasada la medianoche para un turno nocturno que comenzó ayer (llegada tarde)
+            AsignacionTurno asigHoy = asignacionRepository.findByUsuarioAndFecha(usuario, hoy).orElse(null);
+            boolean turnoDeHoyEnVentana = asigHoy != null
+                    && !ahoraDT.isBefore(inicioTurno(hoy, asigHoy.getTurno()).minusMinutes(30));
+            if (!turnoDeHoyEnVentana) {
+                LocalDate ayer = hoy.minusDays(1);
+                Optional<AsignacionTurno> asigAyerOpt = asignacionRepository.findByUsuarioAndFecha(usuario, ayer);
+                if (asigAyerOpt.isPresent() && esNocturno(asigAyerOpt.get().getTurno())
+                        && ahoraDT.isBefore(finTurno(ayer, asigAyerOpt.get().getTurno()))) {
+                    Optional<Asistencia> asistAyerOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, ayer);
+                    if (asistAyerOpt.isEmpty() || asistAyerOpt.get().getHoraEntrada() == null) {
+                        asignacion = asigAyerOpt.get();
+                        turno = asignacion.getTurno();
+                        fechaAsistencia = ayer;
+                        asistencia = asistAyerOpt.orElse(null);
+                    }
+                }
+            }
+        }
+
+        if (tipo.equals("SALIDA")) {
             // Verificar si tiene entrada abierta hoy
             Optional<Asistencia> asistHoyOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, hoy);
             if (asistHoyOpt.isPresent() && asistHoyOpt.get().getHoraEntrada() != null && asistHoyOpt.get().getHoraSalida() == null) {
@@ -143,8 +181,7 @@ public class MarcacionController {
                 Optional<AsignacionTurno> asigAyerOpt = asignacionRepository.findByUsuarioAndFecha(usuario, ayer);
                 if (asigAyerOpt.isPresent()) {
                     Turno tAyer = asigAyerOpt.get().getTurno();
-                    boolean nocturno = Boolean.TRUE.equals(tAyer.getEsNocturno()) || tAyer.getHoraFin().isBefore(tAyer.getHoraInicio());
-                    if (nocturno) {
+                    if (esNocturno(tAyer)) {
                         Optional<Asistencia> asistAyerOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, ayer);
                         if (asistAyerOpt.isPresent() && asistAyerOpt.get().getHoraEntrada() != null && asistAyerOpt.get().getHoraSalida() == null) {
                             asistencia = asistAyerOpt.get();
@@ -186,17 +223,24 @@ public class MarcacionController {
         }
 
         // 4. Validar Rango de Tiempo (RF12)
-        // Se puede marcar hasta 30 mins antes del inicio del turno.
-        if (request.getTipo().equalsIgnoreCase("ENTRADA")) {
-            boolean cruceInicio = Boolean.TRUE.equals(turno.getEsNocturno()) && turno.getHoraInicio().isAfter(LocalTime.of(18, 0));
-            if (!cruceInicio && ahora.isBefore(turno.getHoraInicio().minusMinutes(30))) {
+        // Se puede marcar desde 30 mins antes del inicio hasta el fin del turno (fechas completas, soporta cruce de medianoche).
+        if (tipo.equals("ENTRADA")) {
+            if (ahoraDT.isBefore(inicioTurno(fechaAsistencia, turno).minusMinutes(30))) {
                 registrarIncidencia(usuario, "MARCACION_ANTICIPADA", "Intento de entrada anticipada antes del rango permitido (-30 min).");
                 return ResponseEntity.badRequest().body("Aún es muy temprano para marcar tu entrada (máximo 30 min antes).");
+            }
+            if (ahoraDT.isAfter(finTurno(fechaAsistencia, turno))) {
+                registrarIncidencia(usuario, "MARCACION_FUERA_DE_TURNO", "Intento de marcar entrada después de finalizado el turno.");
+                return ResponseEntity.badRequest().body("Tu turno de hoy ya finalizó. Solicita a tu supervisor el registro manual.");
             }
         }
 
         // 5. Validar Geolocalización Haversine (RF13)
         if (sede != null && sede.getLatitud() != null && sede.getLongitud() != null) {
+            if (request.getLatitud() == null || request.getLongitud() == null) {
+                registrarIncidencia(usuario, "SIN_UBICACION", "Intento de marcación sin coordenadas GPS en una sede con geocerca.");
+                return ResponseEntity.badRequest().body("No se recibió tu ubicación GPS. Activa el GPS y vuelve a intentarlo.");
+            }
             double radio = sede.getRadioPermitido() != null ? sede.getRadioPermitido() : 100.0;
             double distancia = calculateDistance(request.getLatitud(), request.getLongitud(), sede.getLatitud(), sede.getLongitud());
             
@@ -213,7 +257,7 @@ public class MarcacionController {
             asistencia.setFecha(fechaAsistencia);
         }
 
-        if (request.getTipo().equalsIgnoreCase("ENTRADA")) {
+        if (tipo.equals("ENTRADA")) {
             if (asistencia.getHoraEntrada() != null) {
                 return ResponseEntity.badRequest().body("Ya tienes registrada una marcación de entrada para este turno.");
             }
@@ -222,12 +266,12 @@ public class MarcacionController {
             asistencia.setLongitudEntrada(request.getLongitud());
             
             // Determinar puntualidad o tardanza
-            if (ahora.isAfter(turno.getHoraInicio())) {
+            if (ahoraDT.isAfter(inicioTurno(fechaAsistencia, turno))) {
                 asistencia.setEstado("TARDANZA");
             } else {
                 asistencia.setEstado("PUNTUAL");
             }
-        } else if (request.getTipo().equalsIgnoreCase("SALIDA")) {
+        } else {
             if (asistencia.getHoraEntrada() == null) {
                 registrarIncidencia(usuario, "SALIDA_SIN_ENTRADA", "Intento de marcación de salida sin haber registrado entrada previa.");
                 return ResponseEntity.badRequest().body("No puedes marcar salida sin haber registrado tu entrada previa.");
@@ -238,12 +282,24 @@ public class MarcacionController {
             asistencia.setHoraSalida(ahora);
             asistencia.setLatitudSalida(request.getLatitud());
             asistencia.setLongitudSalida(request.getLongitud());
-        } else {
-            return ResponseEntity.badRequest().body("Tipo de marcación inválido.");
         }
 
         asistenciaRepository.save(asistencia);
-        return ResponseEntity.ok("Marcación de " + request.getTipo() + " registrada exitosamente.");
+        return ResponseEntity.ok("Marcación de " + tipo + " registrada exitosamente.");
+    }
+
+    private boolean esNocturno(Turno t) {
+        return Boolean.TRUE.equals(t.getEsNocturno()) || t.getHoraFin().isBefore(t.getHoraInicio());
+    }
+
+    private LocalDateTime inicioTurno(LocalDate fecha, Turno t) {
+        return LocalDateTime.of(fecha, t.getHoraInicio());
+    }
+
+    // Si la hora de fin es menor a la de inicio, el turno termina al día siguiente
+    private LocalDateTime finTurno(LocalDate fecha, Turno t) {
+        LocalDateTime fin = LocalDateTime.of(fecha, t.getHoraFin());
+        return t.getHoraFin().isBefore(t.getHoraInicio()) ? fin.plusDays(1) : fin;
     }
 
     private void registrarIncidencia(Usuario usuario, String tipo, String descripcion) {

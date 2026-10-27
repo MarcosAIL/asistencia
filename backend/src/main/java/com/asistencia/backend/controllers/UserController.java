@@ -117,7 +117,10 @@ public class UserController {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));
             }
 
-            user.setRoles(updatedUsuario.getRoles());
+            // Si el formulario no envía roles, se conservan los actuales (evita dejar al usuario sin acceso)
+            if (updatedUsuario.getRoles() != null) {
+                user.setRoles(updatedUsuario.getRoles());
+            }
 
             // Actualizar Categoría
             if (updatedUsuario.getCategoria() != null && updatedUsuario.getCategoria().getId() != null) {

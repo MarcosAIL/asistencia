@@ -6,6 +6,7 @@ import com.asistencia.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -38,12 +39,24 @@ public class AsignacionTurnoController {
         return asignacionRepository.findAll();
     }
 
+    // Admin/supervisor consultan a cualquiera; operarios y volantes solo su propia programación
     @GetMapping("/usuario/{usuarioId}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR') or hasRole('USER')")
-    public List<AsignacionTurno> getAsignacionesByUsuario(@PathVariable Long usuarioId) {
+    public ResponseEntity<?> getAsignacionesByUsuario(@PathVariable Long usuarioId, Authentication authentication) {
+        boolean esGestor = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPERVISOR"));
         Usuario usuario = usuarioRepository.findById(usuarioId).orElse(null);
-        if(usuario == null) return List.of();
-        return asignacionRepository.findByUsuario(usuario);
+        if (usuario == null) return ResponseEntity.ok(List.of());
+        if (!esGestor && !usuario.getUsername().equals(authentication.getName())) {
+            return ResponseEntity.status(403).body("Solo puedes consultar tu propia programación de turnos.");
+        }
+        return ResponseEntity.ok(asignacionRepository.findByUsuario(usuario));
+    }
+
+    @GetMapping("/mias")
+    public List<AsignacionTurno> getMisAsignaciones(Authentication authentication) {
+        return usuarioRepository.findByUsername(authentication.getName())
+                .map(asignacionRepository::findByUsuario)
+                .orElse(List.of());
     }
 
     @GetMapping("/volantes")

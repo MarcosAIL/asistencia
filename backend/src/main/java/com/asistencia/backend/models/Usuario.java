@@ -28,6 +28,7 @@ public class Usuario {
 
     @NotBlank
     @Size(max = 120)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY) // Nunca exponer el hash en respuestas JSON
     private String password;
 
     @NotBlank
