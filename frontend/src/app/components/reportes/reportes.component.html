@@ -7,29 +7,53 @@
       <p class="text-sm text-gray-500">Consolidación de horas pactadas, horas reales trabajadas y cálculo automático de horas extras (RF20/RF21).</p>
     </div>
     
-    <div class="flex items-center space-x-3">
-      <button (click)="exportarCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition flex items-center">
+    <div class="flex flex-wrap items-center gap-3">
+      <button (click)="exportar('excel')" [disabled]="exportando" class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition flex items-center">
         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-        Exportar Excel (CSV)
+        Exportar Excel
       </button>
-      <button (click)="imprimirPDF()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition flex items-center">
-        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-        Imprimir / Guardar PDF
+      <button (click)="exportar('pdf')" [disabled]="exportando" class="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition flex items-center">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        Exportar PDF
+      </button>
+      <button *ngIf="vista === 'mensual'" (click)="exportar('csv')" [disabled]="exportando" class="text-gray-600 hover:text-gray-900 hover:bg-gray-100 border border-gray-300 font-medium px-3 py-2.5 rounded-lg transition text-sm">
+        CSV
       </button>
     </div>
+  </div>
+
+  <!-- Selector de tipo de reporte -->
+  <div class="border-b border-gray-200 no-print">
+    <nav class="-mb-px flex space-x-6">
+      <button (click)="cambiarVista('mensual')"
+              [ngClass]="vista === 'mensual' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="whitespace-nowrap py-3 px-1 border-b-2 text-sm">
+        Tareo Mensual
+      </button>
+      <button (click)="cambiarVista('diario')"
+              [ngClass]="vista === 'diario' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 font-medium'"
+              class="whitespace-nowrap py-3 px-1 border-b-2 text-sm">
+        Reporte Diario
+      </button>
+    </nav>
   </div>
 
   <!-- Barra de Filtros Avanzados (RF21) -->
   <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm no-print">
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
-      <div>
+      <div *ngIf="vista === 'diario'" class="sm:col-span-2">
+        <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Fecha</label>
+        <input type="date" [(ngModel)]="fechaDiaria" (change)="generarReporte()" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <div *ngIf="vista === 'mensual'">
         <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Mes</label>
         <select [(ngModel)]="selectedMonth" (change)="generarReporte()" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-500">
           <option *ngFor="let m of months" [value]="m.value">{{ m.label }}</option>
         </select>
       </div>
 
-      <div>
+      <div *ngIf="vista === 'mensual'">
         <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Año</label>
         <select [(ngModel)]="selectedYear" (change)="generarReporte()" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-500">
           <option *ngFor="let y of years" [value]="y">{{ y }}</option>
@@ -52,7 +76,7 @@
         </select>
       </div>
 
-      <div>
+      <div *ngIf="vista === 'mensual'">
         <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Colaborador / DNI</label>
         <select [(ngModel)]="selectedUsuarioId" (change)="generarReporte()" class="w-full border border-gray-300 rounded-lg p-2 text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-500">
           <option [ngValue]="null">-- Todos los Colaboradores --</option>
@@ -72,7 +96,7 @@
   </div>
 
   <!-- Métricas Rápidas / Resumen KPI -->
-  <div class="grid grid-cols-2 md:grid-cols-6 gap-3 no-print" *ngIf="!loading && reporte.length > 0">
+  <div class="grid grid-cols-2 md:grid-cols-6 gap-3 no-print" *ngIf="vista === 'mensual' && !loading && reporte.length > 0">
     <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
       <div class="text-xs font-semibold uppercase text-gray-500">Colaboradores</div>
       <div class="text-2xl font-bold text-gray-800 mt-1">{{ reporte.length }}</div>
@@ -106,7 +130,91 @@
   </div>
 
   <!-- Vista de Impresión / Tabla Consolidada -->
-  <div class="bg-white shadow rounded-xl overflow-hidden border border-gray-200" *ngIf="!loading">
+  <!-- RF20: Reporte diario -->
+  <ng-container *ngIf="vista === 'diario' && !loading">
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-3 no-print">
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-gray-500">Programados</div>
+        <div class="text-2xl font-bold text-gray-800 mt-1">{{ reporteDiario.length }}</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-emerald-600">Puntuales</div>
+        <div class="text-2xl font-bold text-emerald-700 mt-1">{{ contarEstado('PUNTUAL') }}</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-amber-600">Tardanzas</div>
+        <div class="text-2xl font-bold text-amber-700 mt-1">{{ contarEstado('TARDANZA') }}</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-red-600">Faltas</div>
+        <div class="text-2xl font-bold text-red-700 mt-1">{{ contarEstado('FALTA') }}</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-orange-600">Sin Marcar</div>
+        <div class="text-2xl font-bold text-orange-700 mt-1">{{ contarEstado('SIN_MARCAR') }}</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm text-center">
+        <div class="text-xs font-semibold uppercase text-blue-600">Justificados</div>
+        <div class="text-2xl font-bold text-blue-700 mt-1">{{ contarEstado('JUSTIFICADO') }}</div>
+      </div>
+    </div>
+
+    <div class="bg-white shadow rounded-xl overflow-hidden border border-gray-200">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-slate-800 text-white">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-bold uppercase">Trabajador</th>
+              <th class="px-3 py-3 text-left text-xs font-bold uppercase">Sede / Área</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Turno</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Entrada</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Salida</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Estado</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Min. Tard.</th>
+              <th class="px-3 py-3 text-center text-xs font-bold uppercase">Hrs</th>
+              <th class="px-3 py-3 text-left text-xs font-bold uppercase">Observación</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">
+            <tr *ngFor="let r of reporteDiario" class="hover:bg-gray-50">
+              <td class="px-4 py-3 text-sm">
+                <div class="font-semibold text-gray-900">{{ r.apellidos }}, {{ r.nombres }}</div>
+                <div class="text-xs text-gray-500 font-mono">{{ r.dni }}</div>
+              </td>
+              <td class="px-3 py-3 text-sm">
+                <div class="text-gray-800">{{ r.sede }}</div>
+                <div class="text-xs text-gray-500">{{ r.area }}</div>
+              </td>
+              <td class="px-3 py-3 text-xs text-center text-gray-700">
+                {{ r.turno }}<br><span class="text-gray-500">{{ r.horaInicioTurno?.substring(0,5) }} - {{ r.horaFinTurno?.substring(0,5) }}</span>
+              </td>
+              <td class="px-3 py-3 text-sm text-center font-mono">{{ r.horaEntrada ? r.horaEntrada.substring(0,5) : '-' }}</td>
+              <td class="px-3 py-3 text-sm text-center font-mono">{{ r.horaSalida ? r.horaSalida.substring(0,5) : '-' }}</td>
+              <td class="px-3 py-3 text-center">
+                <span class="inline-flex px-2 py-0.5 rounded text-xs font-bold"
+                      [ngClass]="{
+                        'bg-emerald-100 text-emerald-700': r.estado === 'PUNTUAL',
+                        'bg-amber-100 text-amber-700': r.estado === 'TARDANZA',
+                        'bg-red-100 text-red-700': r.estado === 'FALTA',
+                        'bg-orange-100 text-orange-700': r.estado === 'SIN_MARCAR',
+                        'bg-blue-100 text-blue-700': r.estado === 'JUSTIFICADO',
+                        'bg-gray-100 text-gray-600': r.estado === 'PROGRAMADO'
+                      }">{{ r.estado }}</span>
+              </td>
+              <td class="px-3 py-3 text-sm text-center text-amber-700 font-mono">{{ r.minutosTardanza > 0 ? r.minutosTardanza + 'm' : '-' }}</td>
+              <td class="px-3 py-3 text-sm text-center text-emerald-700 font-semibold">{{ r.horasTrabajadas > 0 ? r.horasTrabajadas + 'h' : '-' }}</td>
+              <td class="px-3 py-3 text-xs text-gray-600">{{ r.observacion || '' }}</td>
+            </tr>
+            <tr *ngIf="reporteDiario.length === 0">
+              <td colspan="9" class="px-6 py-12 text-center text-gray-500">No hay turnos asignados para la fecha y filtros seleccionados.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <div class="bg-white shadow rounded-xl overflow-hidden border border-gray-200" *ngIf="vista === 'mensual' && !loading">
     
     <!-- Encabezado exclusivo de Impresión -->
     <div class="hidden print-header p-6 border-b border-gray-300">

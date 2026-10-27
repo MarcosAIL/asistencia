@@ -2,7 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { ReporteService } from '../../services/reporte.service';
+import { Observable } from 'rxjs';
+import { ReporteService, FormatoExportacion } from '../../services/reporte.service';
 import { AreaService, Area } from '../../services/area.service';
 
 @Component({
@@ -12,8 +13,12 @@ import { AreaService, Area } from '../../services/area.service';
   templateUrl: './reportes.component.html'
 })
 export class ReportesComponent implements OnInit {
+  vista: 'mensual' | 'diario' = 'mensual';
   reporte: any[] = [];
+  reporteDiario: any[] = [];
+  fechaDiaria: string = this.hoyLocal();
   loading = false;
+  exportando = false;
   
   // Filtros de fecha
   selectedYear: number = new Date().getFullYear();
@@ -50,6 +55,12 @@ export class ReportesComponent implements OnInit {
     private http: HttpClient
   ) {}
 
+  // Fecha local (no UTC) en formato yyyy-MM-dd para el input date
+  private hoyLocal(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   ngOnInit(): void {
     this.cargarFiltros();
     this.generarReporte();
@@ -84,6 +95,10 @@ export class ReportesComponent implements OnInit {
   }
 
   generarReporte(): void {
+    if (this.vista === 'diario') {
+      this.generarReporteDiario();
+      return;
+    }
     this.loading = true;
     const sId = this.selectedSedeId ? Number(this.selectedSedeId) : null;
     const aId = this.selectedAreaId ? Number(this.selectedAreaId) : null;
@@ -109,31 +124,68 @@ export class ReportesComponent implements OnInit {
     this.generarReporte();
   }
 
-  exportarCSV(): void {
+  cambiarVista(vista: 'mensual' | 'diario'): void {
+    this.vista = vista;
+    this.generarReporte();
+  }
+
+  // RF20: reporte diario (un registro por turno asignado en la fecha)
+  generarReporteDiario(): void {
+    this.loading = true;
     const sId = this.selectedSedeId ? Number(this.selectedSedeId) : null;
     const aId = this.selectedAreaId ? Number(this.selectedAreaId) : null;
-    const uId = this.selectedUsuarioId ? Number(this.selectedUsuarioId) : null;
-
-    this.reporteService.exportarCSV(this.selectedYear, this.selectedMonth, sId, aId, uId).subscribe({
-      next: (blob: Blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `tareo_${this.selectedYear}_${this.selectedMonth}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
+    this.reporteService.getReporteDiario(this.fechaDiaria, sId, aId).subscribe({
+      next: (data) => {
+        this.reporteDiario = data;
+        this.loading = false;
       },
-      error: (err) => {
-        console.error('Error al exportar CSV', err);
-        alert('No se pudo descargar el archivo de tareo CSV.');
+      error: (e) => {
+        console.error(e);
+        this.loading = false;
       }
     });
   }
 
-  imprimirPDF(): void {
-    window.print();
+  contarEstado(estado: string): number {
+    return this.reporteDiario.filter(r => r.estado === estado).length;
+  }
+
+  // RF21: descarga del reporte visible en CSV, Excel (.xlsx) o PDF generados por el servidor
+  exportar(formato: FormatoExportacion): void {
+    const sId = this.selectedSedeId ? Number(this.selectedSedeId) : null;
+    const aId = this.selectedAreaId ? Number(this.selectedAreaId) : null;
+    const uId = this.selectedUsuarioId ? Number(this.selectedUsuarioId) : null;
+    const extension = formato === 'excel' ? 'xlsx' : formato;
+
+    let peticion: Observable<Blob>;
+    let nombre: string;
+    if (this.vista === 'diario') {
+      peticion = this.reporteService.exportarDiario(formato === 'csv' ? 'excel' : formato, this.fechaDiaria, sId, aId);
+      nombre = `reporte_diario_${this.fechaDiaria}.${formato === 'csv' ? 'xlsx' : extension}`;
+    } else {
+      peticion = this.reporteService.exportarTareo(formato, this.selectedYear, this.selectedMonth, sId, aId, uId);
+      nombre = `tareo_${this.selectedYear}_${this.selectedMonth}.${extension}`;
+    }
+
+    this.exportando = true;
+    peticion.subscribe({
+      next: (blob: Blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombre;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        this.exportando = false;
+      },
+      error: (err) => {
+        console.error('Error al exportar reporte', err);
+        alert('No se pudo descargar el reporte.');
+        this.exportando = false;
+      }
+    });
   }
 
   // Totales calculados

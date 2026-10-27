@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+export type FormatoExportacion = 'csv' | 'excel' | 'pdf';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -10,20 +12,32 @@ export class ReporteService {
 
   constructor(private http: HttpClient) {}
 
-  getTareoMensual(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<any[]> {
-    let url = `${this.API_URL}/tareo?year=${year}&month=${month}`;
-    if (sedeId) url += `&sedeId=${sedeId}`;
-    if (areaId) url += `&areaId=${areaId}`;
-    if (usuarioId) url += `&usuarioId=${usuarioId}`;
-    return this.http.get<any[]>(url);
+  private filtros(sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): string {
+    let params = '';
+    if (sedeId) params += `&sedeId=${sedeId}`;
+    if (areaId) params += `&areaId=${areaId}`;
+    if (usuarioId) params += `&usuarioId=${usuarioId}`;
+    return params;
   }
 
-  exportarCSV(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<Blob> {
-    let url = `${this.API_URL}/exportar/csv?year=${year}&month=${month}`;
-    if (sedeId) url += `&sedeId=${sedeId}`;
-    if (areaId) url += `&areaId=${areaId}`;
-    if (usuarioId) url += `&usuarioId=${usuarioId}`;
-    return this.http.get(url, {
+  getTareoMensual(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<any[]> {
+    return this.http.get<any[]>(`${this.API_URL}/tareo?year=${year}&month=${month}${this.filtros(sedeId, areaId, usuarioId)}`);
+  }
+
+  // RF21: tareo mensual en CSV, Excel (.xlsx) o PDF
+  exportarTareo(formato: FormatoExportacion, year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/exportar/${formato}?year=${year}&month=${month}${this.filtros(sedeId, areaId, usuarioId)}`, {
+      responseType: 'blob'
+    });
+  }
+
+  // RF20: reporte diario de asistencia
+  getReporteDiario(fecha: string, sedeId?: number | null, areaId?: number | null): Observable<any[]> {
+    return this.http.get<any[]>(`${this.API_URL}/diario?fecha=${fecha}${this.filtros(sedeId, areaId)}`);
+  }
+
+  exportarDiario(formato: 'excel' | 'pdf', fecha: string, sedeId?: number | null, areaId?: number | null): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/diario/exportar/${formato}?fecha=${fecha}${this.filtros(sedeId, areaId)}`, {
       responseType: 'blob'
     });
   }
