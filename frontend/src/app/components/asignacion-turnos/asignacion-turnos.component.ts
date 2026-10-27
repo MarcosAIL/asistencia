@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { AsignacionTurnoService } from '../../services/asignacion-turno.service';
 import { TurnoService } from '../../services/turno.service';
 import { PlantillaService, PlantillaHorario } from '../../services/plantilla.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-asignacion-turnos',
@@ -118,7 +119,7 @@ export class AsignacionTurnosComponent implements OnInit {
   }
 
   retrieveUsuarios(): void {
-    this.http.get<any[]>('http://localhost:8080/api/users?tipo=personal').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => {
         this.usuarios = data;
         this.volantes = data.filter((u: any) => 
@@ -149,14 +150,14 @@ export class AsignacionTurnosComponent implements OnInit {
   }
 
   retrieveSedes(): void {
-    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => this.sedes = data,
       error: (e) => console.error(e)
     });
   }
 
   retrieveAreas(): void {
-    this.http.get<any[]>('http://localhost:8080/api/areas').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/areas`).subscribe({
       next: (data) => {
         this.areas = data;
         if (this.areas.length > 0 && !this.masivaForm.areaId) {

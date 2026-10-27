@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-dashboard-home',
@@ -30,7 +31,7 @@ export class DashboardHomeComponent implements OnInit {
     const hoyStr = new Date().toISOString().split('T')[0];
 
     // 1. Total Personal
-    this.http.get<any[]>('http://localhost:8080/api/users?tipo=personal').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (users) => {
         this.totalTrabajadores = users.length;
       },
@@ -38,7 +39,7 @@ export class DashboardHomeComponent implements OnInit {
     });
 
     // 2. Personal Sin Área Asignada (RF05)
-    this.http.get<any[]>('http://localhost:8080/api/users/sin-area').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users/sin-area`).subscribe({
       next: (sinArea) => {
         this.usuariosSinArea = sinArea;
         this.sinAreaCount = sinArea.length;
@@ -47,7 +48,7 @@ export class DashboardHomeComponent implements OnInit {
     });
 
     // 3. Asistencias y Tardanzas de Hoy
-    this.http.get<any[]>('http://localhost:8080/api/asistencias').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/asistencias`).subscribe({
       next: (asistencias) => {
         const asistenciasDeHoy = asistencias.filter(a => a.fecha === hoyStr);
         this.asistenciasHoy = asistenciasDeHoy.length;

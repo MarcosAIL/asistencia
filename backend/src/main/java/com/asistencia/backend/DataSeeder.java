@@ -38,6 +38,10 @@ public class DataSeeder implements CommandLineRunner {
     @Autowired
     PasswordEncoder passwordEncoder;
 
+    // Contraseña inicial del admin: en el VPS se define con la variable de entorno ADMIN_PASSWORD
+    @org.springframework.beans.factory.annotation.Value("${app.admin.password-inicial:admin123}")
+    String adminPasswordInicial;
+
     @Override
     @org.springframework.transaction.annotation.Transactional
     public void run(String... args) throws Exception {
@@ -155,7 +159,7 @@ public class DataSeeder implements CommandLineRunner {
         if (!usuarioRepository.existsByUsername("admin")) {
             Usuario admin = new Usuario(
                     "admin",
-                    passwordEncoder.encode("admin123"),
+                    passwordEncoder.encode(adminPasswordInicial),
                     "Administrador",
                     "Principal",
                     "00000000",
@@ -170,7 +174,7 @@ public class DataSeeder implements CommandLineRunner {
             admin.setRoles(roles);
             usuarioRepository.save(admin);
             
-            System.out.println("Usuario administrador por defecto creado: admin / admin123");
+            System.out.println("Usuario administrador por defecto creado: admin (cambie la contraseña tras el primer ingreso)");
         }
     }
 }

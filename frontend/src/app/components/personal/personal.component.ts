@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-personal',
@@ -57,7 +58,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchUsers(): void {
-    this.http.get<any[]>('http://localhost:8080/api/users?tipo=personal').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => {
         this.users = data;
         this.loading = false;
@@ -70,7 +71,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchRoles(): void {
-    this.http.get<any[]>('http://localhost:8080/api/roles').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
         // Filtrar para ocultar roles administrativos
         this.rolesList = data.filter((r: any) => r.nombre !== 'ROLE_ADMIN' && r.nombre !== 'ROLE_SUPERVISOR');
@@ -82,7 +83,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchCategorias(): void {
-    this.http.get<any[]>('http://localhost:8080/api/categorias').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/categorias`).subscribe({
       next: (data) => {
         this.categoriasList = data;
       },
@@ -93,7 +94,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchAreas(): void {
-    this.http.get<any[]>('http://localhost:8080/api/areas').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/areas`).subscribe({
       next: (data) => {
         this.areasList = data;
       },
@@ -182,7 +183,7 @@ export class PersonalComponent implements OnInit {
     this.nuevoUsuario.areas = this.selectedAreaIds.map(id => ({ id }));
 
     if (this.isEditMode && this.editingUserId) {
-      this.http.put(`http://localhost:8080/api/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
+      this.http.put(`${environment.apiUrl}/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchUsers();
@@ -192,7 +193,7 @@ export class PersonalComponent implements OnInit {
         }
       });
     } else {
-      this.http.post('http://localhost:8080/api/users', this.nuevoUsuario, { responseType: 'text' }).subscribe({
+      this.http.post(`${environment.apiUrl}/users`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchUsers();
@@ -205,7 +206,7 @@ export class PersonalComponent implements OnInit {
   }
 
   toggleStatus(user: any): void {
-    this.http.put(`http://localhost:8080/api/users/${user.id}/status`, !user.activo).subscribe({
+    this.http.put(`${environment.apiUrl}/users/${user.id}/status`, !user.activo).subscribe({
       next: () => {
         user.activo = !user.activo;
       },
@@ -217,7 +218,7 @@ export class PersonalComponent implements OnInit {
 
   deleteUser(user: any): void {
     if (confirm(`¿Estás seguro de que deseas eliminar al trabajador ${user.nombres}?`)) {
-      this.http.delete(`http://localhost:8080/api/users/${user.id}`, { responseType: 'text' }).subscribe({
+      this.http.delete(`${environment.apiUrl}/users/${user.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchUsers();
         },

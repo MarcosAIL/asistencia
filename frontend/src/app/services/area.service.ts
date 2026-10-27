@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface Area {
   id?: number;
@@ -22,7 +23,7 @@ export interface AreaRequest {
   providedIn: 'root'
 })
 export class AreaService {
-  private API_URL = 'http://localhost:8080/api/areas';
+  private API_URL = `${environment.apiUrl}/areas`;
 
   constructor(private http: HttpClient) {}
 

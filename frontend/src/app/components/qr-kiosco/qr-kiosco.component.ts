@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import QRCode from 'qrcode';
 import { MarcacionService } from '../../services/marcacion.service';
+import { environment } from '../../../environments/environment';
 
 const SEDE_STORAGE_KEY = 'kiosco_sede_id';
 const SEGUNDOS_RENOVACION = 30; // El token vale 60 s en backend; se renueva antes para dejar margen al operario
@@ -32,7 +33,7 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
   constructor(private http: HttpClient, private marcacionService: MarcacionService) {}
 
   ngOnInit(): void {
-    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
         const guardada = this.leerSedeGuardada();

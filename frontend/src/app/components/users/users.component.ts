@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-users',
@@ -39,7 +40,7 @@ export class UsersComponent {
   }
 
   fetchUsers(): void {
-    this.http.get<any[]>('http://localhost:8080/api/users?tipo=sistema').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=sistema`).subscribe({
       next: (data) => {
         this.users = data;
         this.loading = false;
@@ -52,7 +53,7 @@ export class UsersComponent {
   }
 
   fetchRoles(): void {
-    this.http.get<any[]>('http://localhost:8080/api/roles').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
         this.rolesList = data.filter((r: any) => r.nombre === 'ROLE_ADMIN' || r.nombre === 'ROLE_SUPERVISOR');
       },
@@ -112,7 +113,7 @@ export class UsersComponent {
     }
 
     if (this.isEditMode && this.editingUserId) {
-      this.http.put(`http://localhost:8080/api/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
+      this.http.put(`${environment.apiUrl}/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchUsers();
@@ -122,7 +123,7 @@ export class UsersComponent {
         }
       });
     } else {
-      this.http.post('http://localhost:8080/api/users', this.nuevoUsuario, { responseType: 'text' }).subscribe({
+      this.http.post(`${environment.apiUrl}/users`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchUsers();
@@ -135,7 +136,7 @@ export class UsersComponent {
   }
 
   toggleStatus(user: any): void {
-    this.http.put(`http://localhost:8080/api/users/${user.id}/status`, !user.activo).subscribe({
+    this.http.put(`${environment.apiUrl}/users/${user.id}/status`, !user.activo).subscribe({
       next: () => {
         user.activo = !user.activo;
       },
@@ -147,7 +148,7 @@ export class UsersComponent {
 
   deleteUser(user: any): void {
     if (confirm(`¿Estás seguro de que deseas eliminar al usuario ${user.username}?`)) {
-      this.http.delete(`http://localhost:8080/api/users/${user.id}`, { responseType: 'text' }).subscribe({
+      this.http.delete(`${environment.apiUrl}/users/${user.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchUsers();
         },

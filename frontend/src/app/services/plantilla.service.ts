@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface PlantillaHorario {
   id?: number;
@@ -30,7 +31,7 @@ export interface PlantillaHorarioRequest {
   providedIn: 'root'
 })
 export class PlantillaService {
-  private API_URL = 'http://localhost:8080/api/plantillas-horarios';
+  private API_URL = `${environment.apiUrl}/plantillas-horarios`;
 
   constructor(private http: HttpClient) {}
 

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-roles',
@@ -34,7 +35,7 @@ export class RolesComponent {
 
   fetchRoles(): void {
     this.loading = true;
-    this.http.get<any[]>('http://localhost:8080/api/roles').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
         this.roles = data;
         this.loading = false;
@@ -47,7 +48,7 @@ export class RolesComponent {
   }
 
   fetchPrivilegios(): void {
-    this.http.get<any[]>('http://localhost:8080/api/roles/privilegios').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
       next: (data) => {
         this.privilegiosList = data;
       },
@@ -75,7 +76,7 @@ export class RolesComponent {
       this.nuevoRol.nombre = 'ROLE_' + this.nuevoRol.nombre;
     }
 
-    this.http.post('http://localhost:8080/api/roles', this.nuevoRol, { responseType: 'text' }).subscribe({
+    this.http.post(`${environment.apiUrl}/roles`, this.nuevoRol, { responseType: 'text' }).subscribe({
       next: (msg) => {
         this.closeModal();
         this.fetchRoles();
@@ -110,7 +111,7 @@ export class RolesComponent {
   savePermissions(): void {
     if (!this.selectedRole) return;
     
-    this.http.put(`http://localhost:8080/api/roles/${this.selectedRole.id}/privilegios`, this.selectedPrivileges, { responseType: 'text' }).subscribe({
+    this.http.put(`${environment.apiUrl}/roles/${this.selectedRole.id}/privilegios`, this.selectedPrivileges, { responseType: 'text' }).subscribe({
       next: (msg) => {
         this.closePermissionsModal();
         this.fetchRoles();

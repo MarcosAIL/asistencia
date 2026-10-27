@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-sedes',
@@ -49,7 +50,7 @@ export class SedesComponent {
   }
 
   fetchSedes(): void {
-    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
         this.loading = false;
@@ -113,7 +114,7 @@ export class SedesComponent {
     if (!this.nuevaSede.nombre) return;
     
     if (this.isEditMode && this.editingSedeId) {
-      this.http.put(`http://localhost:8080/api/sedes/${this.editingSedeId}`, this.nuevaSede, { responseType: 'text' }).subscribe({
+      this.http.put(`${environment.apiUrl}/sedes/${this.editingSedeId}`, this.nuevaSede, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchSedes();
@@ -123,7 +124,7 @@ export class SedesComponent {
         }
       });
     } else {
-      this.http.post('http://localhost:8080/api/sedes', this.nuevaSede, { responseType: 'text' }).subscribe({
+      this.http.post(`${environment.apiUrl}/sedes`, this.nuevaSede, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchSedes();
@@ -137,7 +138,7 @@ export class SedesComponent {
 
   deleteSede(sede: any): void {
     if (confirm(`¿Estás seguro de que deseas eliminar la sede ${sede.nombre}?`)) {
-      this.http.delete(`http://localhost:8080/api/sedes/${sede.id}`, { responseType: 'text' }).subscribe({
+      this.http.delete(`${environment.apiUrl}/sedes/${sede.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchSedes();
         },

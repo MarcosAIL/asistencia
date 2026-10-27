@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { AsistenciaService } from '../../services/asistencia.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-asistencias-manuales',
@@ -75,7 +76,7 @@ export class AsistenciasManualesComponent implements OnInit {
   }
 
   retrieveTrabajadores(): void {
-    this.http.get<any[]>('http://localhost:8080/api/users?tipo=personal').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => {
         this.trabajadores = data;
       },
@@ -99,7 +100,7 @@ export class AsistenciasManualesComponent implements OnInit {
 
   retrieveAuditoriasAccesos(): void {
     this.loadingAccesos = true;
-    this.http.get<any[]>('http://localhost:8080/api/auth/auditoria-accesos').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/auth/auditoria-accesos`).subscribe({
       next: (data) => {
         this.auditoriasAccesos = data;
         this.loadingAccesos = false;

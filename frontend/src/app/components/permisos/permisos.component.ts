@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-permisos',
@@ -30,7 +31,7 @@ export class PermisosComponent implements OnInit {
 
   fetchPermisos(): void {
     this.loading = true;
-    this.http.get<any[]>('http://localhost:8080/api/roles/privilegios').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
       next: (data) => {
         this.permisos = data;
         this.loading = false;
@@ -54,7 +55,7 @@ export class PermisosComponent implements OnInit {
   savePermiso(): void {
     if (!this.nuevoPermiso.nombre) return;
     this.nuevoPermiso.nombre = this.nuevoPermiso.nombre.toUpperCase();
-    this.http.post('http://localhost:8080/api/roles/privilegios', this.nuevoPermiso, { responseType: 'text' }).subscribe({
+    this.http.post(`${environment.apiUrl}/roles/privilegios`, this.nuevoPermiso, { responseType: 'text' }).subscribe({
       next: (msg) => {
         this.closeModal();
         this.fetchPermisos();

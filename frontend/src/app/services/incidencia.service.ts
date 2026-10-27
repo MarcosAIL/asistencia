@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export interface Incidencia {
   id: number;
@@ -26,7 +27,7 @@ export interface IncidenciaResumen {
   providedIn: 'root'
 })
 export class IncidenciaService {
-  private API_URL = 'http://localhost:8080/api/incidencias';
+  private API_URL = `${environment.apiUrl}/incidencias`;
 
   constructor(private http: HttpClient) {}
 

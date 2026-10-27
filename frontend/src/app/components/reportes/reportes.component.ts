@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ReporteService, FormatoExportacion } from '../../services/reporte.service';
 import { AreaService, Area } from '../../services/area.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-reportes',
@@ -67,14 +68,14 @@ export class ReportesComponent implements OnInit {
   }
 
   cargarFiltros(): void {
-    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => this.sedes = data,
       error: (e) => console.error('Error cargando sedes', e)
     });
 
     this.cargarAreas();
 
-    this.http.get<any[]>('http://localhost:8080/api/users').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/users`).subscribe({
       next: (data) => this.usuarios = data.filter(u => !u.eliminado),
       error: (e) => console.error('Error cargando usuarios', e)
     });

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { AreaService, Area, AreaRequest } from '../../services/area.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-areas',
@@ -37,7 +38,7 @@ export class AreasComponent implements OnInit {
   }
 
   cargarSedes(): void {
-    this.http.get<any[]>('http://localhost:8080/api/sedes').subscribe({
+    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
       },
