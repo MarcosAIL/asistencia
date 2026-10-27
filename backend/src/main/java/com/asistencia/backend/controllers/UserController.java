@@ -1,6 +1,7 @@
 package com.asistencia.backend.controllers;
 
 import com.asistencia.backend.models.Usuario;
+import com.asistencia.backend.reglas.ReglaJardineria;
 import com.asistencia.backend.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -74,6 +75,11 @@ public class UserController {
             usuario.setCategoria(categoriaRepository.findById(usuario.getCategoria().getId()).orElse(null));
         }
 
+        // RN-03: el personal de Jardinería descansa siempre los domingos
+        if (ReglaJardineria.esJardinero(usuario)) {
+            usuario.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
+        }
+
         // Asociar Áreas si fueron enviadas
         if (usuario.getAreas() != null && !usuario.getAreas().isEmpty()) {
             java.util.Set<com.asistencia.backend.models.Area> areasManaged = new java.util.HashSet<>();
@@ -127,6 +133,11 @@ public class UserController {
                 user.setCategoria(categoriaRepository.findById(updatedUsuario.getCategoria().getId()).orElse(null));
             } else {
                 user.setCategoria(null);
+            }
+
+            // RN-03: el personal de Jardinería descansa siempre los domingos
+            if (ReglaJardineria.esJardinero(user)) {
+                user.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
             }
 
             // Actualizar Áreas

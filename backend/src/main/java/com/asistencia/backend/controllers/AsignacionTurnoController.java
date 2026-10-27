@@ -2,6 +2,7 @@ package com.asistencia.backend.controllers;
 
 import com.asistencia.backend.models.*;
 import com.asistencia.backend.payload.request.AsignacionTurnoRequest;
+import com.asistencia.backend.reglas.ReglaJardineria;
 import com.asistencia.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -99,6 +100,12 @@ public class AsignacionTurnoController {
         }
         Usuario usuario = usuarioOpt.get();
 
+        // RN-03: Régimen fijo de Jardinería (solo turno mañana, descanso dominical inalterable)
+        String rechazoJardineria = ReglaJardineria.validarAsignacion(usuario, turnoOpt.get(), req.getFecha());
+        if (rechazoJardineria != null) {
+            return ResponseEntity.badRequest().body(rechazoJardineria);
+        }
+
         // RF10: Advertencia restrictiva para personal volante en su día de descanso
         boolean esVolante = usuario.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
         String diaDescanso = usuario.getDiaDescanso() != null ? usuario.getDiaDescanso() : (esVolante ? "MARTES" : null);
@@ -142,6 +149,12 @@ public class AsignacionTurnoController {
             return ResponseEntity.badRequest().body("Usuario o Turno no válidos");
         }
         Usuario usuario = usuarioOpt.get();
+
+        // RN-03: Régimen fijo de Jardinería
+        String rechazoJardineria = ReglaJardineria.validarAsignacion(usuario, turnoOpt.get(), req.getFecha());
+        if (rechazoJardineria != null) {
+            return ResponseEntity.badRequest().body(rechazoJardineria);
+        }
 
         boolean esVolante = usuario.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
         String diaDescanso = usuario.getDiaDescanso() != null ? usuario.getDiaDescanso() : (esVolante ? "MARTES" : null);
@@ -203,16 +216,26 @@ public class AsignacionTurnoController {
 
         int creadas = 0;
         int omitidasPorDescanso = 0;
+        List<String> jardinerosExcluidos = new java.util.ArrayList<>();
+        boolean turnoEsManana = ReglaJardineria.esTurnoManana(turno);
 
         for (Usuario user : usuariosDelArea) {
+            // RN-03: los jardineros solo reciben turnos de mañana y nunca se les programa domingo
+            boolean esJardinero = ReglaJardineria.esJardinero(user);
+            if (esJardinero && !turnoEsManana) {
+                jardinerosExcluidos.add(user.getNombres() + " " + user.getApellidos());
+                continue;
+            }
+
             boolean esVolante = user.getRoles().stream().anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre()));
-            String diaDescanso = user.getDiaDescanso() != null ? user.getDiaDescanso() : (esVolante ? "MARTES" : "DOMINGO");
+            String diaDescanso = esJardinero ? ReglaJardineria.DIA_DESCANSO
+                    : (user.getDiaDescanso() != null ? user.getDiaDescanso() : (esVolante ? "MARTES" : "DOMINGO"));
 
             LocalDate fechaActual = req.getFechaInicio();
             while (!fechaActual.isAfter(req.getFechaFin())) {
                 boolean coincideDescanso = esDiaDescanso(fechaActual, diaDescanso);
 
-                if (coincideDescanso && Boolean.TRUE.equals(req.getOmitirDiasDescanso())) {
+                if (coincideDescanso && (esJardinero || Boolean.TRUE.equals(req.getOmitirDiasDescanso()))) {
                     omitidasPorDescanso++;
                     fechaActual = fechaActual.plusDays(1);
                     continue;
@@ -239,7 +262,9 @@ public class AsignacionTurnoController {
         }
 
         return ResponseEntity.ok("Planificación masiva completada: " + creadas + " asignaciones creadas. "
-                + (omitidasPorDescanso > 0 ? "(" + omitidasPorDescanso + " días de descanso omitidos respetando jornada)." : ""));
+                + (omitidasPorDescanso > 0 ? "(" + omitidasPorDescanso + " días de descanso omitidos respetando jornada). " : "")
+                + (jardinerosExcluidos.isEmpty() ? "" : "Excluidos por régimen de Jardinería (solo turno mañana, RN-03): "
+                        + String.join(", ", jardinerosExcluidos) + "."));
     }
 
     @DeleteMapping("/{id}")
