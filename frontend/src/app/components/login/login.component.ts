@@ -25,7 +25,7 @@ export class LoginComponent {
   ngOnInit(): void {
     if (this.authService.isLoggedIn()) {
       this.isLoggedIn = true;
-      this.router.navigate(['/dashboard']);
+      this.router.navigate([this.authService.rutaInicio()]);
     }
   }
 
@@ -37,7 +37,7 @@ export class LoginComponent {
         this.authService.saveUser(data);
         this.isLoginFailed = false;
         this.isLoggedIn = true;
-        this.router.navigate(['/dashboard']);
+        this.router.navigate([this.authService.rutaInicio()]);
       },
       error: err => {
         this.errorMessage = (err.error && err.error.message) ? err.error.message : 'Credenciales incorrectas, por favor verifique.';

@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Router } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 import { MarcacionService } from '../../services/marcacion.service';
 import { Html5Qrcode } from 'html5-qrcode';
 
@@ -29,7 +30,17 @@ export class MarcacionComponent implements OnInit, OnDestroy {
   isScanning = false;
   cameraError = '';
 
-  constructor(private marcacionService: MarcacionService) {}
+  constructor(
+    private marcacionService: MarcacionService,
+    public authService: AuthService,
+    private router: Router
+  ) {}
+
+  cerrarSesion(): void {
+    this.detenerEscaner();
+    this.authService.logout();
+    this.router.navigate(['/login']);
+  }
 
   ngOnInit(): void {
     this.obtenerUbicacion();

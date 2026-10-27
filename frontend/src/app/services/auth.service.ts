@@ -46,4 +46,19 @@ export class AuthService {
     }
     return false;
   }
+
+  public hasRole(role: string): boolean {
+    const user = this.getUser();
+    return !!user && Array.isArray(user.roles) && user.roles.includes(role);
+  }
+
+  // Operario o volante sin rol administrativo: solo usa la pantalla de marcación
+  public esPersonalOperativo(): boolean {
+    return !this.hasRole('ROLE_ADMIN') && !this.hasRole('ROLE_SUPERVISOR');
+  }
+
+  // Pantalla inicial según el rol
+  public rutaInicio(): string {
+    return this.esPersonalOperativo() ? '/marcacion' : '/dashboard';
+  }
 }
