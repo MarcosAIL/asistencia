@@ -254,6 +254,66 @@ class MarcacionControllerTest {
     }
 
     @Test
+    void sedeSinCoordenadasNoPermiteMarcar() {
+        sedeA.setLatitud(null);
+        sedeA.setLongitud(null);
+        asignarTurnoIniciadoHace(5);
+
+        ResponseEntity<?> res = marcarEntrada(qrDeSede(1L), LAT_SEDE);
+
+        assertEquals(400, res.getStatusCode().value());
+        assertEquals("SEDE_SIN_GEOCERCA", tipoIncidenciaRegistrada());
+        verify(asistenciaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void mismoQrNoSePuedeUsarDosVeces() {
+        asignarTurnoIniciadoHace(5);
+        String token = qrDeSede(1L);
+        assertEquals(200, marcarEntrada(token, LAT_SEDE).getStatusCode().value());
+
+        MarcacionRequest salida = new MarcacionRequest();
+        salida.setTipo("SALIDA");
+        salida.setQrToken(token);
+        salida.setLatitud(LAT_SEDE);
+        salida.setLongitud(LON_SEDE);
+        ResponseEntity<?> res = controller.registrarMarcacion(salida, auth);
+
+        assertEquals(400, res.getStatusCode().value());
+        assertEquals("QR_REUTILIZADO", tipoIncidenciaRegistrada());
+    }
+
+    @Test
+    void intentoRechazadoNoConsumeElQr() {
+        asignarTurnoIniciadoHace(5);
+        String token = qrDeSede(1L);
+
+        assertEquals(400, marcarEntrada(token, LAT_LEJOS).getStatusCode().value());
+        assertEquals(200, marcarEntrada(token, LAT_SEDE).getStatusCode().value());
+    }
+
+    @Test
+    void salidaAntesDelFinDelTurnoSeRegistraConIncidencia() {
+        asignarTurnoIniciadoHace(60); // turno de 4 h: aún faltan 3 h
+        Asistencia conEntrada = new Asistencia();
+        conEntrada.setUsuario(operario);
+        conEntrada.setFecha(LocalDate.now());
+        conEntrada.setHoraEntrada(LocalTime.now().minusMinutes(60));
+        when(asistenciaRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(conEntrada));
+
+        MarcacionRequest salida = new MarcacionRequest();
+        salida.setTipo("SALIDA");
+        salida.setQrToken(qrDeSede(1L));
+        salida.setLatitud(LAT_SEDE);
+        salida.setLongitud(LON_SEDE);
+        ResponseEntity<?> res = controller.registrarMarcacion(salida, auth);
+
+        assertEquals(200, res.getStatusCode().value());
+        assertNotNull(conEntrada.getHoraSalida());
+        assertEquals("SALIDA_ANTICIPADA", tipoIncidenciaRegistrada());
+    }
+
+    @Test
     void sinTurnoAsignadoSeRechaza() {
         when(asignacionRepository.findByUsuarioAndFecha(any(), any())).thenReturn(Optional.empty());
 

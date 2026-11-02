@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -51,6 +52,7 @@ public class AsistenciaController {
     }
 
     @PostMapping
+    @Transactional // la asistencia y su auditoría se guardan juntas o no se guarda ninguna
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> createAsistenciaManual(@jakarta.validation.Valid @RequestBody com.asistencia.backend.payload.request.AsistenciaManualCreateRequest req,
                                                     Authentication authentication) {
@@ -105,6 +107,7 @@ public class AsistenciaController {
     }
 
     @PutMapping("/{id}")
+    @Transactional // la asistencia y su auditoría se guardan juntas o no se guarda ninguna
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> modificarAsistenciaManual(@PathVariable Long id, 
                                                        @RequestBody AsistenciaUpdateRequest req,

@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.*;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
@@ -31,6 +33,12 @@ public class MarcacionController {
     // Solo para pruebas locales: acepta tokens estáticos (VALID_QR_CODE, SEDE_*). Debe ser false en producción.
     @Value("${qr.permitir-tokens-prueba:false}")
     private boolean permitirTokensPrueba;
+
+    // QR ya usados por cada trabajador ("usuarioId:token" -> instante en que caduca el registro).
+    // El QR del kiosco es compartido, pero un mismo trabajador no puede usar dos veces el mismo código.
+    // Basta con memoria: el token deja de ser válido a los 75 s, así que tras un reinicio no hay nada que recordar.
+    private final Map<String, Long> qrUsados = new ConcurrentHashMap<>();
+    private static final long VIGENCIA_REGISTRO_QR_MS = 80_000;
 
     @Autowired
     private UsuarioRepository usuarioRepository;
@@ -216,6 +224,14 @@ public class MarcacionController {
             registrarIncidencia(usuario, "QR_INVALIDO", "Intento de marcación con código QR inválido, adulterado o expirado.");
             return ResponseEntity.badRequest().body("Código QR inválido o expirado. Escanee el código dinámico rotativo actualizado.");
         }
+        long ahoraMs = System.currentTimeMillis();
+        qrUsados.values().removeIf(caduca -> caduca < ahoraMs);
+        String claveQr = usuario.getId() + ":" + request.getQrToken();
+        boolean esTokenPrueba = request.getQrToken().equals("VALID_QR_CODE") || request.getQrToken().startsWith("SEDE_");
+        if (!esTokenPrueba && qrUsados.containsKey(claveQr)) {
+            registrarIncidencia(usuario, "QR_REUTILIZADO", "Intento de marcación reutilizando un código QR que el trabajador ya había usado.");
+            return ResponseEntity.badRequest().body("Este código QR ya fue usado. Escanea el código actualizado del kiosco.");
+        }
 
         // 3. Validar Área asignada: el QR escaneado debe ser de la sede del área donde le toca laborar
         // Prioridad: sede/área de reemplazo de la asignación del día; si no, las áreas fijas del trabajador.
@@ -271,18 +287,23 @@ public class MarcacionController {
         }
 
         // 5. Validar Geolocalización Haversine (RF13)
-        if (sede != null && sede.getLatitud() != null && sede.getLongitud() != null) {
-            if (request.getLatitud() == null || request.getLongitud() == null) {
-                registrarIncidencia(usuario, "SIN_UBICACION", "Intento de marcación sin coordenadas GPS en una sede con geocerca.");
-                return ResponseEntity.badRequest().body("No se recibió tu ubicación GPS. Activa el GPS y vuelve a intentarlo.");
-            }
-            double radio = sede.getRadioPermitido() != null ? sede.getRadioPermitido() : 100.0;
-            double distancia = calculateDistance(request.getLatitud(), request.getLongitud(), sede.getLatitud(), sede.getLongitud());
-            
-            if (distancia > radio) {
-                registrarIncidencia(usuario, "FUERA_DE_RANGO", String.format(Locale.US, "Marcación fuera del perímetro de la sede (%s). Distancia: %.1fm (Radio permitido: %.1fm)", sede.getNombre(), distancia, radio));
-                return ResponseEntity.badRequest().body(String.format(Locale.US, "Estás fuera del perímetro permitido de la sede (Distancia: %.0f metros, Máximo: %.0f m).", distancia, radio));
-            }
+        // Validación estricta: una sede sin coordenadas no permite marcar, para no aceptar marcaciones sin geocerca
+        if (sede == null || sede.getLatitud() == null || sede.getLongitud() == null) {
+            String nombreSede = sede != null ? sede.getNombre() : "-";
+            registrarIncidencia(usuario, "SEDE_SIN_GEOCERCA", "Intento de marcación en la sede " + nombreSede
+                    + ", que no tiene latitud y longitud configuradas.");
+            return ResponseEntity.badRequest().body("Tu sede aún no tiene su ubicación configurada. Comunícate con tu supervisor.");
+        }
+        if (request.getLatitud() == null || request.getLongitud() == null) {
+            registrarIncidencia(usuario, "SIN_UBICACION", "Intento de marcación sin coordenadas GPS en una sede con geocerca.");
+            return ResponseEntity.badRequest().body("No se recibió tu ubicación GPS. Activa el GPS y vuelve a intentarlo.");
+        }
+        double radio = sede.getRadioPermitido() != null ? sede.getRadioPermitido() : 100.0;
+        double distancia = calculateDistance(request.getLatitud(), request.getLongitud(), sede.getLatitud(), sede.getLongitud());
+
+        if (distancia > radio) {
+            registrarIncidencia(usuario, "FUERA_DE_RANGO", String.format(Locale.US, "Marcación fuera del perímetro de la sede (%s). Distancia: %.1fm (Radio permitido: %.1fm)", sede.getNombre(), distancia, radio));
+            return ResponseEntity.badRequest().body(String.format(Locale.US, "Estás fuera del perímetro permitido de la sede (Distancia: %.0f metros, Máximo: %.0f m).", distancia, radio));
         }
 
         // 6. Registrar o actualizar Asistencia
@@ -326,6 +347,19 @@ public class MarcacionController {
         } catch (DataIntegrityViolationException e) {
             // Doble envío simultáneo: la restricción única (usuario, fecha) evita la asistencia duplicada
             return ResponseEntity.badRequest().body("Tu marcación ya fue registrada. Actualiza la pantalla para verla.");
+        }
+        // Solo una marcación exitosa consume el QR; un intento rechazado (ej. sin GPS) permite reintentar con el mismo código
+        if (!esTokenPrueba) {
+            qrUsados.put(claveQr, ahoraMs + VIGENCIA_REGISTRO_QR_MS);
+        }
+
+        // Salida antes del fin del turno: se registra, pero queda una incidencia para que el supervisor la revise
+        LocalDateTime finDelTurno = finTurno(fechaAsistencia, turno);
+        if (tipo.equals("SALIDA") && ahoraDT.isBefore(finDelTurno)) {
+            long minutosAntes = Duration.between(ahoraDT, finDelTurno).toMinutes();
+            registrarIncidencia(usuario, "SALIDA_ANTICIPADA", "Salida marcada " + minutosAntes
+                    + " min antes del fin del turno (" + finDelTurno.toLocalTime().withNano(0) + ").");
+            return ResponseEntity.ok("Marcación de SALIDA registrada. Saliste antes del fin de tu turno: tu supervisor revisará la incidencia.");
         }
         return ResponseEntity.ok("Marcación de " + tipo + " registrada exitosamente.");
     }

@@ -7,11 +7,11 @@ cd backend
 ./mvnw test -Dtest="MarcacionControllerTest,ReglaJardineriaTest,ExportadorReportesTest"
 ```
 
-Resultado esperado: `Tests run: 20, Failures: 0`.
+Resultado esperado: `Tests run: 24, Failures: 0`.
 
 | Clase | Casos | Requisito |
 |---|---|---|
-| `MarcacionControllerTest` | 12 | RF11 (QR válido, adulterado, expirado, de prueba), RF12 (anticipada, tardanza), RF13 (geocerca), RF14 (incidencias), validación del área asignada |
+| `MarcacionControllerTest` | 16 | RF11 (QR válido, adulterado, expirado, de prueba, reutilizado), RF12 (anticipada, tardanza, salida anticipada), RF13 (geocerca, sede sin coordenadas), RF14 (incidencias), validación del área asignada |
 | `ReglaJardineriaTest` | 5 | RN-03 (solo turno mañana, descanso dominical) |
 | `ExportadorReportesTest` | 3 | RF21 (Excel con números reales, PDF válido) |
 
@@ -53,6 +53,9 @@ Marca cada casilla al comprobarla.
 - [ ] Marcar fuera del radio: rechaza e incidencia FUERA_DE_RANGO.
 - [ ] Marcar más de 30 min antes del turno: rechaza (MARCACION_ANTICIPADA).
 - [ ] Reusar un QR viejo (captura de pantalla de hace más de 75 s): rechaza (QR_INVALIDO).
+- [ ] Sede sin latitud ni longitud: rechaza e incidencia SEDE_SIN_GEOCERCA.
+- [ ] Escanear el mismo QR dos veces seguidas (entrada y luego salida antes de que rote): rechaza e incidencia QR_REUTILIZADO.
+- [ ] Marcar salida antes del fin del turno: se registra, pero aparece la incidencia SALIDA_ANTICIPADA.
 - [ ] Marcar salida: registrada. Marcar otra vez: "ya tienes registrada…".
 - [ ] El operario puede cerrar sesión desde la pantalla de marcación.
 
