@@ -9,34 +9,43 @@ import com.lowagie.text.Phrase;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import org.apache.poi.poifs.crypt.HashAlgorithm;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.List;
 
 /**
  * RF21: Genera los reportes en formato Excel (.xlsx) y PDF a partir de una tabla genérica
  * (título, subtítulo con los filtros aplicados, encabezados y filas). Los valores numéricos
  * (Number) se escriben como números en Excel para que se puedan sumar.
+ *
+ * El Excel sale bloqueado contra modificaciones: la hoja y la estructura del libro se protegen
+ * con una contraseña aleatoria que no se guarda en ningún lado, así que nadie puede desbloquearlo
+ * desde Excel. El dato oficial siempre es el del sistema.
  */
 public final class ExportadorReportes {
 
     private static final String EMPRESA = "Prestige Service S.A. - Sistema de Control de Asistencia";
     private static final DateTimeFormatter FORMATO_GENERADO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Color COLOR_ENCABEZADO = new Color(30, 41, 59);
+    private static final SecureRandom ALEATORIO = new SecureRandom();
 
     private ExportadorReportes() {
     }
 
     public static byte[] excel(String titulo, String subtitulo, List<String> encabezados, List<List<Object>> filas) {
-        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet hoja = wb.createSheet("Reporte");
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XSSFSheet hoja = wb.createSheet("Reporte");
 
             Font fuenteTitulo = wb.createFont();
             fuenteTitulo.setBold(true);
@@ -108,6 +117,7 @@ public final class ExportadorReportes {
             }
             hoja.createFreezePane(0, 6);
 
+            bloquear(wb, hoja);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -168,6 +178,21 @@ public final class ExportadorReportes {
         doc.add(tabla);
         doc.close();
         return out.toByteArray();
+    }
+
+    // Impide editar celdas, filas, columnas y formato, y también agregar, borrar o renombrar hojas
+    private static void bloquear(XSSFWorkbook wb, XSSFSheet hoja) {
+        String clave = claveAleatoria();
+        hoja.setSheetPassword(clave, HashAlgorithm.sha512);
+        hoja.enableLocking();
+        wb.setWorkbookPassword(clave, HashAlgorithm.sha512);
+        wb.lockStructure();
+    }
+
+    private static String claveAleatoria() {
+        byte[] bytes = new byte[24];
+        ALEATORIO.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static void bordes(CellStyle estilo) {

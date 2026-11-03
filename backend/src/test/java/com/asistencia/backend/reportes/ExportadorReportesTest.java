@@ -2,6 +2,7 @@ package com.asistencia.backend.reportes;
 
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +31,33 @@ class ExportadorReportesTest {
             assertEquals("Ñique, María", hoja.getRow(7).getCell(1).getStringCellValue());
             assertEquals(2.0, hoja.getRow(6).getCell(2).getNumericCellValue());
             assertEquals(150.5, hoja.getRow(6).getCell(3).getNumericCellValue());
+        }
+    }
+
+    @Test
+    void excelSaleBloqueadoContraModificaciones() throws Exception {
+        byte[] archivo = ExportadorReportes.excel("Reporte de prueba", "Sede: Todas", encabezados, filas);
+
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(archivo))) {
+            XSSFSheet hoja = wb.getSheetAt(0);
+            assertTrue(hoja.isSheetLocked(), "la hoja debe estar protegida");
+            assertTrue(wb.isStructureLocked(), "no se deben poder agregar ni borrar hojas");
+            assertTrue(hoja.getRow(6).getCell(2).getCellStyle().getLocked(), "las celdas de datos deben estar bloqueadas");
+            assertFalse(hoja.validateSheetPassword(""), "no debe desbloquearse sin contraseña");
+            assertFalse(hoja.validateSheetPassword("admin123"));
+        }
+    }
+
+    @Test
+    void cadaExcelUsaUnaClaveDistinta() throws Exception {
+        byte[] a = ExportadorReportes.excel("A", "Sede: Todas", encabezados, filas);
+        byte[] b = ExportadorReportes.excel("A", "Sede: Todas", encabezados, filas);
+
+        try (XSSFWorkbook wa = new XSSFWorkbook(new ByteArrayInputStream(a));
+             XSSFWorkbook wbb = new XSSFWorkbook(new ByteArrayInputStream(b))) {
+            String hashA = wa.getSheetAt(0).getCTWorksheet().getSheetProtection().getHashValue().toString();
+            String hashB = wbb.getSheetAt(0).getCTWorksheet().getSheetProtection().getHashValue().toString();
+            assertNotEquals(hashA, hashB);
         }
     }
 

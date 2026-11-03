@@ -7,13 +7,13 @@ cd backend
 ./mvnw test -Dtest="MarcacionControllerTest,ReglaJardineriaTest,ExportadorReportesTest"
 ```
 
-Resultado esperado: `Tests run: 24, Failures: 0`.
+Resultado esperado: `Tests run: 26, Failures: 0`.
 
 | Clase | Casos | Requisito |
 |---|---|---|
 | `MarcacionControllerTest` | 16 | RF11 (QR válido, adulterado, expirado, de prueba, reutilizado), RF12 (anticipada, tardanza, salida anticipada), RF13 (geocerca, sede sin coordenadas), RF14 (incidencias), validación del área asignada |
 | `ReglaJardineriaTest` | 5 | RN-03 (solo turno mañana, descanso dominical) |
-| `ExportadorReportesTest` | 3 | RF21 (Excel con números reales, PDF válido) |
+| `ExportadorReportesTest` | 5 | RF21 (Excel con números reales y bloqueado contra edición, PDF válido) |
 
 `BackendApplicationTests` levanta el contexto completo y necesita MySQL encendido.
 
@@ -73,6 +73,7 @@ Marca cada casilla al comprobarla.
 - [ ] Tareo mensual: las cifras coinciden con las marcaciones de prueba.
 - [ ] Filtros por sede, área y colaborador.
 - [ ] **Exportar Excel**: el `.xlsx` abre en Excel con tildes y las columnas numéricas se pueden sumar.
+- [ ] Intentar escribir en una celda del Excel exportado: Excel avisa que la hoja está protegida. "Desproteger hoja" pide una contraseña que nadie conoce, y no se pueden agregar ni borrar hojas.
 - [ ] **Exportar PDF**: horizontal, con título, filtros y fecha de generación.
 - [ ] Pestaña **Reporte Diario**: estados PUNTUAL, TARDANZA, FALTA, SIN_MARCAR y PROGRAMADO del día, con sede y área.
 - [ ] Reporte diario exportado a Excel y PDF.
