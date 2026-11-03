@@ -38,7 +38,29 @@ npx ng build
 
 Genera `frontend/dist/frontend/browser/`. El build de producción usa `environment.prod.ts`, donde la API es `/api` (mismo dominio).
 
-Subir al VPS el `.jar` a `/opt/asistencia/backend.jar` y el contenido de `browser/` a `/var/www/asistencia/`.
+Subir al VPS el `.jar` a `/opt/asistencia/backend.jar` y el contenido de `browser/` a `/var/www/asistencia/`. Desde la PC (Git Bash), con `usuario@IP-DEL-VPS` reemplazado:
+
+```bash
+scp backend/target/backend-0.0.1-SNAPSHOT.jar usuario@IP-DEL-VPS:/tmp/backend.jar
+scp -r frontend/dist/frontend/browser usuario@IP-DEL-VPS:/tmp/asistencia-web
+```
+
+En el VPS:
+
+```bash
+sudo mkdir -p /opt/asistencia /var/www/asistencia
+sudo mv /tmp/backend.jar /opt/asistencia/backend.jar
+sudo cp -r /tmp/asistencia-web/* /var/www/asistencia/
+sudo chown -R www-data:www-data /opt/asistencia /var/www/asistencia
+```
+
+Firewall: abrir solo SSH, HTTP y HTTPS (el 8080 y el 3306 quedan cerrados).
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 'Nginx Full'
+sudo ufw enable
+```
 
 ## 4. Variables de entorno (perfil `prod`)
 
@@ -46,7 +68,7 @@ Crear `/opt/asistencia/asistencia.env` (permisos `600`):
 
 ```
 SPRING_PROFILES_ACTIVE=prod
-DB_URL=jdbc:mysql://localhost:3306/asistencia_db?useSSL=false&serverTimezone=America/Lima
+DB_URL=jdbc:mysql://localhost:3306/asistencia_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Lima
 DB_USERNAME=asistencia
 DB_PASSWORD=<contraseña-segura>
 JWT_SECRET=<64 caracteres hex aleatorios>
@@ -60,7 +82,8 @@ En el perfil `prod`:
 
 - los tokens QR de prueba (`VALID_QR_CODE`, `SEDE_*`) quedan **desactivados**;
 - `show-sql` está apagado;
-- si falta alguna variable, la aplicación no arranca.
+- si falta alguna variable, la aplicación no arranca;
+- el backend solo escucha en `127.0.0.1:8080`: desde internet únicamente se llega por Nginx.
 
 La zona horaria se fija a `America/Lima` en `BackendApplication`, aunque el VPS esté en UTC.
 
@@ -109,7 +132,8 @@ server {
     location /api/ {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Se reemplaza (no se agrega) para que nadie falsifique su IP en el registro de accesos
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
