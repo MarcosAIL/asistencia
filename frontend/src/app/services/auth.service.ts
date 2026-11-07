@@ -5,9 +5,34 @@ import { JwtResponse } from '../models/usuario.model';
 import { environment } from '../../environments/environment';
 
 const AUTH_API = `${environment.apiUrl}/auth/`;
+const USER_KEY = 'auth-user';
 const httpOptions = {
   headers: new HttpHeaders({ 'Content-Type': 'application/json' })
 };
+
+// El operario marca desde su propio celular, a veces sin señal: su sesión se guarda en el celular
+// (localStorage) para que la app abra sin internet aunque la haya cerrado. Administradores y
+// supervisores usan PCs compartidas: su sesión termina al cerrar el navegador (sessionStorage).
+function esRolOperativo(user: any): boolean {
+  const roles: string[] = Array.isArray(user?.roles) ? user.roles : [];
+  return !roles.includes('ROLE_ADMIN') && !roles.includes('ROLE_SUPERVISOR');
+}
+
+function leer(almacen: () => Storage): string | null {
+  try {
+    return almacen().getItem(USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function quitar(almacen: () => Storage): void {
+  try {
+    almacen().removeItem(USER_KEY);
+  } catch {
+    // Sin almacenamiento disponible: no hay nada que borrar
+  }
+}
 
 @Injectable({
   providedIn: 'root'
@@ -24,16 +49,18 @@ export class AuthService {
   }
 
   logout(): void {
-    window.sessionStorage.removeItem('auth-user');
+    quitar(() => window.sessionStorage);
+    quitar(() => window.localStorage);
   }
 
   public saveUser(user: any): void {
-    window.sessionStorage.removeItem('auth-user');
-    window.sessionStorage.setItem('auth-user', JSON.stringify(user));
+    this.logout();
+    const almacen = esRolOperativo(user) ? window.localStorage : window.sessionStorage;
+    almacen.setItem(USER_KEY, JSON.stringify(user));
   }
 
   public getUser(): any {
-    const user = window.sessionStorage.getItem('auth-user');
+    const user = leer(() => window.sessionStorage) ?? leer(() => window.localStorage);
     if (user) {
       return JSON.parse(user);
     }
@@ -41,11 +68,7 @@ export class AuthService {
   }
 
   public isLoggedIn(): boolean {
-    const user = window.sessionStorage.getItem('auth-user');
-    if (user) {
-      return true;
-    }
-    return false;
+    return this.getUser() !== null;
   }
 
   public hasRole(role: string): boolean {

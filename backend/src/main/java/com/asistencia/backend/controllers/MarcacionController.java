@@ -15,9 +15,12 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -39,6 +42,15 @@ public class MarcacionController {
     // Basta con memoria: el token deja de ser válido a los 75 s, así que tras un reinicio no hay nada que recordar.
     private final Map<String, Long> qrUsados = new ConcurrentHashMap<>();
     private static final long VIGENCIA_REGISTRO_QR_MS = 80_000;
+
+    // Marcación sin internet: el QR escaneado se acepta hasta N días después, con la hora del propio QR
+    @Value("${marcacion.sin-conexion.max-dias:7}")
+    private int maxDiasSinConexion;
+    // Diferencia tolerada entre la hora del QR y la hora en que el celular dice haberlo escaneado
+    private static final long DESFASE_TOLERADO_MS = 3 * 60_000;
+    // Dos marcaciones con menos de esta diferencia son el mismo envío repetido (respuesta perdida por mala señal)
+    private static final long MISMO_ENVIO_MS = 2 * 60_000;
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     @Autowired
     private UsuarioRepository usuarioRepository;
@@ -64,43 +76,52 @@ public class MarcacionController {
         return R * c;
     }
 
-    private String generarHmac(String data) {
+    private static String hmacHex(String clave, String data) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            SecretKeySpec key = new SecretKeySpec(qrSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-            mac.init(key);
-            byte[] hash = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
+            mac.init(new SecretKeySpec(clave.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
             throw new RuntimeException("Error calculando HMAC para QR dinámico", e);
         }
     }
 
-    private boolean validarTokenQR(String token) {
-        if (token == null || token.isBlank()) return false;
+    // Clave propia de cada sede, derivada del secreto del servidor. El kiosco la guarda para generar
+    // el QR sin internet; si se filtra, solo sirve para esa sede y nunca revela el secreto general.
+    private String claveKiosco(long sedeId) {
+        return hmacHex(qrSecret, "kiosco:" + sedeId);
+    }
+
+    private String firmarQr(long sedeId, long timestamp) {
+        return hmacHex(claveKiosco(sedeId), sedeId + ":" + timestamp);
+    }
+
+    // Instante (ms) en que el kiosco generó el QR, o null si el token está adulterado o mal formado.
+    // Los tokens de prueba (solo en local) no traen hora: se toma la actual.
+    private Long instanteDelToken(String token) {
+        if (token == null || token.isBlank()) return null;
         // Tokens estáticos de prueba, solo si se habilitan explícitamente en la configuración
-        if (token.equals("VALID_QR_CODE") || token.startsWith("SEDE_")) return permitirTokensPrueba;
-        
+        if (token.equals("VALID_QR_CODE") || token.startsWith("SEDE_")) {
+            return permitirTokensPrueba ? System.currentTimeMillis() : null;
+        }
         try {
-            byte[] decoded = Base64.getUrlDecoder().decode(token);
-            String raw = new String(decoded, StandardCharsets.UTF_8);
+            String raw = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
             String[] parts = raw.split(":");
-            if (parts.length != 3) return false;
-            
+            if (parts.length != 3) return null;
             long sedeId = Long.parseLong(parts[0]);
             long timestamp = Long.parseLong(parts[1]);
-            String signature = parts[2];
-
-            String expectedSig = generarHmac(sedeId + ":" + timestamp);
-            if (!expectedSig.equals(signature)) return false;
-
-            long now = System.currentTimeMillis();
-            long ageMs = now - timestamp;
-            // Ventana de caducidad: 60 segundos (con 15 seg de tolerancia por desfase horario)
-            return ageMs >= -5000 && ageMs <= 75000;
+            return firmarQr(sedeId, timestamp).equals(parts[2]) ? timestamp : null;
         } catch (Exception e) {
-            return false;
+            return null;
         }
+    }
+
+    // En línea el QR caduca a los 75 s (con 5 s de tolerancia por desfase horario).
+    // Sin conexión se acepta hasta N días después, porque el celular lo envía cuando recupera la señal.
+    private boolean tokenVigente(long instanteQr, long ahoraMs, boolean sinConexion) {
+        long ageMs = ahoraMs - instanteQr;
+        long maximo = sinConexion ? Duration.ofDays(maxDiasSinConexion).toMillis() : 75_000;
+        return ageMs >= -5000 && ageMs <= maximo;
     }
 
     // Sede codificada en el QR (token dinámico "sedeId:timestamp:firma" o token de prueba "SEDE_<id>").
@@ -123,9 +144,7 @@ public class MarcacionController {
     public ResponseEntity<?> obtenerQrDinamico(@RequestParam(required = false) Long sedeId) {
         long sId = sedeId != null ? sedeId : 0L;
         long timestamp = System.currentTimeMillis();
-        String data = sId + ":" + timestamp;
-        String signature = generarHmac(data);
-        String rawToken = data + ":" + signature;
+        String rawToken = sId + ":" + timestamp + ":" + firmarQr(sId, timestamp);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(rawToken.getBytes(StandardCharsets.UTF_8));
 
         Map<String, Object> response = new HashMap<>();
@@ -133,6 +152,24 @@ public class MarcacionController {
         response.put("sedeId", sId);
         response.put("timestamp", timestamp);
         response.put("expiresInSeconds", 60);
+        return ResponseEntity.ok(response);
+    }
+
+    // Hora del servidor (pública): el kiosco corrige con ella su reloj cada vez que tiene internet
+    @GetMapping("/hora")
+    public Map<String, Long> horaServidor() {
+        return Map.of("horaServidor", System.currentTimeMillis());
+    }
+
+    // Activa un equipo como kiosco de la sede: le entrega la clave con la que genera el QR sin internet.
+    // También devuelve la hora del servidor para avisar si el reloj del equipo está desfasado.
+    @GetMapping("/kiosco/clave")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> obtenerClaveKiosco(@RequestParam Long sedeId) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("sedeId", sedeId);
+        response.put("clave", claveKiosco(sedeId));
+        response.put("horaServidor", System.currentTimeMillis());
         return ResponseEntity.ok(response);
     }
 
@@ -150,9 +187,25 @@ public class MarcacionController {
             return ResponseEntity.badRequest().body("Tipo de marcación inválido.");
         }
 
-        LocalDate hoy = LocalDate.now();
-        LocalTime ahora = LocalTime.now();
-        LocalDateTime ahoraDT = LocalDateTime.of(hoy, ahora);
+        // 0. Validar Token QR Dinámico Antifraude (RF11): firma y vigencia.
+        // Va primero porque, sin conexión, la hora de la marcación es la que trae el QR firmado.
+        boolean sinConexion = Boolean.TRUE.equals(request.getSinConexion());
+        long ahoraMs = System.currentTimeMillis();
+        Long instanteQr = instanteDelToken(request.getQrToken());
+        if (instanteQr == null || !tokenVigente(instanteQr, ahoraMs, sinConexion)) {
+            registrarIncidencia(usuario, "QR_INVALIDO", sinConexion
+                    ? "Marcación sin conexión con un código QR inválido, adulterado o de hace más de " + maxDiasSinConexion + " días."
+                    : "Intento de marcación con código QR inválido, adulterado o expirado.");
+            return ResponseEntity.badRequest().body(sinConexion
+                    ? "El código QR guardado sin conexión no es válido o tiene más de " + maxDiasSinConexion + " días."
+                    : "Código QR inválido o expirado. Escanee el código dinámico rotativo actualizado.");
+        }
+
+        LocalDateTime ahoraDT = sinConexion
+                ? LocalDateTime.ofInstant(Instant.ofEpochMilli(instanteQr), ZoneId.systemDefault())
+                : LocalDateTime.now();
+        LocalDate hoy = ahoraDT.toLocalDate();
+        LocalTime ahora = ahoraDT.toLocalTime();
 
         // 1. Identificar Asignación de Turno y fecha de asistencia (con soporte nocturno RF12)
         AsignacionTurno asignacion = null;
@@ -213,22 +266,21 @@ public class MarcacionController {
             Optional<AsignacionTurno> asignacionOpt = asignacionRepository.findByUsuarioAndFecha(usuario, hoy);
             if (asignacionOpt.isEmpty()) {
                 registrarIncidencia(usuario, "SIN_TURNO", "Intento de marcación sin turno asignado para el día.");
-                return ResponseEntity.badRequest().body("No tienes un turno asignado para hoy.");
+                return ResponseEntity.badRequest().body(sinConexion
+                        ? "No tenías un turno asignado el día de esta marcación (" + ahoraDT.format(FORMATO_HORA) + ")."
+                        : "No tienes un turno asignado para hoy.");
             }
             asignacion = asignacionOpt.get();
             turno = asignacion.getTurno();
         }
 
-        // 2. Validar Token QR Dinámico Antifraude (RF11): firma y vigencia
-        if (!validarTokenQR(request.getQrToken())) {
-            registrarIncidencia(usuario, "QR_INVALIDO", "Intento de marcación con código QR inválido, adulterado o expirado.");
-            return ResponseEntity.badRequest().body("Código QR inválido o expirado. Escanee el código dinámico rotativo actualizado.");
-        }
-        long ahoraMs = System.currentTimeMillis();
+        // 2. Un mismo trabajador no puede usar dos veces el mismo QR.
+        // Sin conexión no aplica: el celular puede reenviar la misma marcación si perdió la respuesta,
+        // y el reuso se detecta con la asistencia guardada (la salida debe ser posterior a la entrada).
         qrUsados.values().removeIf(caduca -> caduca < ahoraMs);
         String claveQr = usuario.getId() + ":" + request.getQrToken();
         boolean esTokenPrueba = request.getQrToken().equals("VALID_QR_CODE") || request.getQrToken().startsWith("SEDE_");
-        if (!esTokenPrueba && qrUsados.containsKey(claveQr)) {
+        if (!esTokenPrueba && !sinConexion && qrUsados.containsKey(claveQr)) {
             registrarIncidencia(usuario, "QR_REUTILIZADO", "Intento de marcación reutilizando un código QR que el trabajador ya había usado.");
             return ResponseEntity.badRequest().body("Este código QR ya fue usado. Escanea el código actualizado del kiosco.");
         }
@@ -313,16 +365,24 @@ public class MarcacionController {
             asistencia.setFecha(fechaAsistencia);
         }
 
+        boolean reemplazaFaltaAutomatica = false;
         if (tipo.equals("ENTRADA")) {
             if (asistencia.getHoraEntrada() != null) {
+                if (sinConexion && esMismoEnvio(momentoEntrada(asistencia, turno), ahoraDT)) {
+                    return ResponseEntity.ok("Tu marcación de ENTRADA sin conexión ya estaba registrada.");
+                }
                 return ResponseEntity.badRequest().body("Ya tienes registrada una marcación de entrada para este turno.");
             }
+            // Una entrada sin conexión puede llegar después de que el sistema registró la falta automática
+            reemplazaFaltaAutomatica = "FALTA".equals(asistencia.getEstado());
+            if (reemplazaFaltaAutomatica) asistencia.setMotivoJustificacion(null);
             asistencia.setHoraEntrada(ahora);
+            asistencia.setEntradaSinConexion(sinConexion);
             asistencia.setSede(sede);
             asistencia.setArea(area);
             asistencia.setLatitudEntrada(request.getLatitud());
             asistencia.setLongitudEntrada(request.getLongitud());
-            
+
             // Determinar puntualidad o tardanza
             if (ahoraDT.isAfter(inicioTurno(fechaAsistencia, turno))) {
                 asistencia.setEstado("TARDANZA");
@@ -335,9 +395,19 @@ public class MarcacionController {
                 return ResponseEntity.badRequest().body("No puedes marcar salida sin haber registrado tu entrada previa.");
             }
             if (asistencia.getHoraSalida() != null) {
+                if (sinConexion && esMismoEnvio(momentoSalida(asistencia, turno), ahoraDT)) {
+                    return ResponseEntity.ok("Tu marcación de SALIDA sin conexión ya estaba registrada.");
+                }
                 return ResponseEntity.badRequest().body("Ya tienes registrada tu marcación de salida para este turno.");
             }
+            // Sin conexión, el QR de la salida no puede ser el mismo ni uno anterior al de la entrada
+            if (!ahoraDT.isAfter(momentoEntrada(asistencia, turno))) {
+                registrarIncidencia(usuario, "QR_REUTILIZADO", "Salida marcada con un código QR igual o anterior al de su entrada ("
+                        + ahoraDT.format(FORMATO_HORA) + ").");
+                return ResponseEntity.badRequest().body("La salida usa el mismo código QR de tu entrada o uno anterior. Escanea el código actual del kiosco.");
+            }
             asistencia.setHoraSalida(ahora);
+            asistencia.setSalidaSinConexion(sinConexion);
             asistencia.setLatitudSalida(request.getLatitud());
             asistencia.setLongitudSalida(request.getLongitud());
         }
@@ -353,15 +423,58 @@ public class MarcacionController {
             qrUsados.put(claveQr, ahoraMs + VIGENCIA_REGISTRO_QR_MS);
         }
 
+        if (sinConexion) {
+            revisarMarcacionSinConexion(usuario, tipo, ahoraDT, request, ahoraMs, reemplazaFaltaAutomatica);
+        }
+        String registrada = sinConexion
+                ? "Marcación de " + tipo + " sin conexión (" + ahoraDT.format(FORMATO_HORA) + ") registrada"
+                : "Marcación de " + tipo + " registrada";
+
         // Salida antes del fin del turno: se registra, pero queda una incidencia para que el supervisor la revise
         LocalDateTime finDelTurno = finTurno(fechaAsistencia, turno);
         if (tipo.equals("SALIDA") && ahoraDT.isBefore(finDelTurno)) {
             long minutosAntes = Duration.between(ahoraDT, finDelTurno).toMinutes();
             registrarIncidencia(usuario, "SALIDA_ANTICIPADA", "Salida marcada " + minutosAntes
                     + " min antes del fin del turno (" + finDelTurno.toLocalTime().withNano(0) + ").");
-            return ResponseEntity.ok("Marcación de SALIDA registrada. Saliste antes del fin de tu turno: tu supervisor revisará la incidencia.");
+            return ResponseEntity.ok(registrada + ". Saliste antes del fin de tu turno: tu supervisor revisará la incidencia.");
         }
-        return ResponseEntity.ok("Marcación de " + tipo + " registrada exitosamente.");
+        return ResponseEntity.ok(registrada + " exitosamente.");
+    }
+
+    // Incidencias propias de una marcación enviada después de hacerse sin internet
+    private void revisarMarcacionSinConexion(Usuario usuario, String tipo, LocalDateTime momentoQr, MarcacionRequest request,
+                                             long ahoraMs, boolean reemplazaFaltaAutomatica) {
+        // El reloj del celular puede estar adelantado o atrasado: se corrige con la hora en que envió la marcación
+        if (request.getHoraEscaneo() != null && request.getHoraEnvio() != null) {
+            long escaneoCorregido = request.getHoraEscaneo() + (ahoraMs - request.getHoraEnvio());
+            long instanteQr = momentoQr.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long desfase = Math.abs(escaneoCorregido - instanteQr);
+            if (desfase > DESFASE_TOLERADO_MS) {
+                LocalDateTime escaneo = LocalDateTime.ofInstant(Instant.ofEpochMilli(escaneoCorregido), ZoneId.systemDefault());
+                registrarIncidencia(usuario, "SIN_CONEXION_DESFASE", "La " + tipo + " sin conexión usó un QR generado el "
+                        + momentoQr.format(FORMATO_HORA) + ", pero el celular lo escaneó cerca del " + escaneo.format(FORMATO_HORA)
+                        + " (" + Duration.ofMillis(desfase).toMinutes() + " min de diferencia). Revisa si se usó una foto del código.");
+            }
+        }
+        if (reemplazaFaltaAutomatica) {
+            registrarIncidencia(usuario, "SINCRONIZACION_TARDIA", "La entrada sin conexión del " + momentoQr.format(FORMATO_HORA)
+                    + " llegó después de que el sistema registró la falta automática. La falta se reemplazó por la marcación.");
+        }
+    }
+
+    private boolean esMismoEnvio(LocalDateTime registrada, LocalDateTime recibida) {
+        return Math.abs(Duration.between(registrada, recibida).toMillis()) <= MISMO_ENVIO_MS;
+    }
+
+    // Fecha y hora completas de la entrada: si es anterior a la ventana del turno, ocurrió pasada la medianoche
+    private LocalDateTime momentoEntrada(Asistencia asistencia, Turno turno) {
+        LocalDateTime entrada = LocalDateTime.of(asistencia.getFecha(), asistencia.getHoraEntrada());
+        return entrada.isBefore(inicioTurno(asistencia.getFecha(), turno).minusMinutes(30)) ? entrada.plusDays(1) : entrada;
+    }
+
+    private LocalDateTime momentoSalida(Asistencia asistencia, Turno turno) {
+        LocalDateTime salida = LocalDateTime.of(asistencia.getFecha(), asistencia.getHoraSalida());
+        return salida.isBefore(momentoEntrada(asistencia, turno)) ? salida.plusDays(1) : salida;
     }
 
     private boolean esNocturno(Turno t) {

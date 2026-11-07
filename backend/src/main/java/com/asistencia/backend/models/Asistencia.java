@@ -44,6 +44,10 @@ public class Asistencia {
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Area area;
 
+    // Marcaciones hechas sin internet y sincronizadas después (la hora sale del QR firmado por el kiosco)
+    private Boolean entradaSinConexion;
+    private Boolean salidaSinConexion;
+
     @Column(length = 50)
     private String estado; // PUNTUAL, TARDANZA, FALTA, INCOMPLETO, JUSTIFICADO
 

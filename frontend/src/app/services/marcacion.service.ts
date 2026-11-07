@@ -1,15 +1,21 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { SIN_CIERRE_DE_SESION } from '../helpers/auth.interceptor';
 
 const API_URL = `${environment.apiUrl}/marcacion`;
 
-export interface QrDinamico {
-  token: string;
+export interface ClaveKiosco {
   sedeId: number;
-  timestamp: number;
-  expiresInSeconds: number;
+  clave: string;
+  horaServidor: number;
+}
+
+// Datos de una marcación hecha sin internet, que el celular envía cuando recupera la señal
+export interface DatosSinConexion {
+  horaEscaneo: number;
+  horaEnvio: number;
 }
 
 @Injectable({
@@ -18,17 +24,37 @@ export interface QrDinamico {
 export class MarcacionService {
   constructor(private http: HttpClient) {}
 
-  marcar(qrToken: string, latitud: number, longitud: number, tipo: string): Observable<any> {
+  marcar(qrToken: string, latitud: number, longitud: number, tipo: string, sinConexion?: DatosSinConexion): Observable<string> {
     return this.http.post(API_URL, {
       qrToken,
       latitud,
       longitud,
-      tipo
-    }, { responseType: 'text' });
+      tipo,
+      ...(sinConexion ? { sinConexion: true, ...sinConexion } : {})
+    }, {
+      responseType: 'text',
+      // Un envío automático con la sesión vencida no debe sacar al operario de la app
+      context: new HttpContext().set(SIN_CIERRE_DE_SESION, !!sinConexion)
+    });
   }
 
-  // RF11: token firmado y rotativo de la sede, para mostrar en el kiosco
-  obtenerQrDinamico(sedeId: number): Observable<QrDinamico> {
-    return this.http.get<QrDinamico>(`${API_URL}/qr-dinamico`, { params: { sedeId } });
+  // Activa este equipo como kiosco de la sede (requiere administrador o supervisor y conexión)
+  obtenerClaveKiosco(sedeId: number): Observable<ClaveKiosco> {
+    return this.http.get<ClaveKiosco>(`${API_URL}/kiosco/clave`, { params: { sedeId } });
   }
+
+  horaServidor(): Observable<{ horaServidor: number }> {
+    return this.http.get<{ horaServidor: number }>(`${API_URL}/hora`);
+  }
+}
+
+// RF11: QR dinámico firmado en el propio kiosco, sin internet. Mismo formato que valida el backend:
+// base64url("sedeId:timestamp:HMAC-SHA256(claveDeLaSede, "sedeId:timestamp")").
+export async function firmarQrKiosco(clave: string, sedeId: number, timestamp: number): Promise<string> {
+  const texto = new TextEncoder();
+  const llave = await crypto.subtle.importKey('raw', texto.encode(clave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const datos = `${sedeId}:${Math.round(timestamp)}`;
+  const firma = new Uint8Array(await crypto.subtle.sign('HMAC', llave, texto.encode(datos)));
+  const hex = Array.from(firma, b => b.toString(16).padStart(2, '0')).join('');
+  return btoa(`${datos}:${hex}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

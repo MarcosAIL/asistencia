@@ -8,6 +8,40 @@
       <p class="text-sm text-gray-500 mt-2">Valida tu ingreso o salida de la sede hospitalaria</p>
     </div>
 
+    <!-- Conexión y marcaciones guardadas en el celular -->
+    <div class="mb-4 flex items-center justify-center">
+      <span class="text-xs font-semibold px-3 py-1 rounded-full"
+            [ngClass]="enLinea ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'">
+        {{ enLinea ? 'Con conexión' : 'Sin conexión: puedes marcar igual, se enviará después' }}
+      </span>
+    </div>
+
+    <div *ngIf="estadoEnvio === 'sesion-vencida' && pendientes.length > 0" class="mb-4 p-4 rounded-lg text-sm bg-amber-50 text-amber-800 border border-amber-200">
+      Tu sesión venció. Tus marcaciones siguen guardadas: inicia sesión otra vez cuando tengas señal para enviarlas.
+      <button type="button" (click)="iniciarSesionDeNuevo()" class="block mt-2 font-semibold underline">Iniciar sesión</button>
+    </div>
+
+    <div *ngIf="pendientes.length > 0" class="mb-4 p-4 rounded-lg text-sm bg-blue-50 text-blue-900 border border-blue-200">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold">{{ pendientes.length }} marcación(es) por enviar</span>
+        <button type="button" (click)="enviarAhora()" [disabled]="!enLinea || estadoEnvio === 'enviando'"
+                class="text-xs font-semibold px-3 py-1 rounded-lg bg-blue-600 text-white disabled:bg-gray-400">
+          {{ estadoEnvio === 'enviando' ? 'Enviando...' : 'Enviar ahora' }}
+        </button>
+      </div>
+      <ul class="mt-2 space-y-1">
+        <li *ngFor="let p of pendientes">{{ p.tipo }} · {{ p.horaEscaneo | date:'dd/MM HH:mm' }}</li>
+      </ul>
+      <p class="mt-2 text-xs text-blue-800">Se envían solas al recuperar la señal. Hasta 7 días después.</p>
+    </div>
+
+    <div *ngIf="resultados.length > 0" class="mb-4 p-3 rounded-lg text-xs bg-gray-50 border border-gray-200 space-y-1">
+      <p class="font-semibold text-gray-700">Marcaciones guardadas ya enviadas</p>
+      <p *ngFor="let r of resultados" [ngClass]="r.aceptada ? 'text-green-700' : 'text-red-700'">
+        {{ r.aceptada ? '✓' : '✗' }} {{ r.tipo }} {{ r.horaEscaneo | date:'dd/MM HH:mm' }}: {{ r.mensaje }}
+      </p>
+    </div>
+
     <!-- Mensajes de Alerta -->
     <div *ngIf="message" class="mb-4 p-4 rounded-lg text-sm flex items-start" [ngClass]="{'bg-red-50 text-red-700': isError, 'bg-green-50 text-green-700': !isError}">
       <svg *ngIf="isError" class="w-5 h-5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg>
@@ -86,7 +120,7 @@
       <!-- Botón de Envío -->
       <button type="submit" [disabled]="!ubicacionObtenida || f.invalid || enviando"
               class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors">
-        {{ enviando ? 'Registrando...' : 'Confirmar y Registrar Marcación' }}
+        {{ enviando ? 'Registrando...' : (enLinea ? 'Confirmar y Registrar Marcación' : 'Guardar Marcación en el Celular') }}
       </button>
       
       <div class="text-center mt-4">

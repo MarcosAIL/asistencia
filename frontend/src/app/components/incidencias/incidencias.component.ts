@@ -69,11 +69,13 @@ export class IncidenciasComponent implements OnInit {
         return 'bg-red-100 text-red-800 border-red-200';
       case 'SALIDA_NO_MARCADA':
       case 'SALIDA_ANTICIPADA':
+      case 'SINCRONIZACION_TARDIA':
         return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'FUERA_DE_RANGO':
       case 'QR_INVALIDO':
       case 'QR_REUTILIZADO':
       case 'SEDE_SIN_GEOCERCA':
+      case 'SIN_CONEXION_DESFASE':
         return 'bg-purple-100 text-purple-800 border-purple-200';
       default:
         return 'bg-blue-100 text-blue-800 border-blue-200';

@@ -7,11 +7,11 @@ cd backend
 ./mvnw test -Dtest="MarcacionControllerTest,ReglaJardineriaTest,ExportadorReportesTest"
 ```
 
-Resultado esperado: `Tests run: 26, Failures: 0`.
+Resultado esperado: `Tests run: 36, Failures: 0`.
 
 | Clase | Casos | Requisito |
 |---|---|---|
-| `MarcacionControllerTest` | 16 | RF11 (QR válido, adulterado, expirado, de prueba, reutilizado), RF12 (anticipada, tardanza, salida anticipada), RF13 (geocerca, sede sin coordenadas), RF14 (incidencias), validación del área asignada |
+| `MarcacionControllerTest` | 26 | RF11 (QR válido, adulterado, expirado, de prueba, reutilizado, firmado por el kiosco), RF12 (anticipada, tardanza, salida anticipada), RF13 (geocerca, sede sin coordenadas), RF14 (incidencias), validación del área asignada, marcación sin conexión (hora del QR, reenvío, límite de 7 días, desfase, falta automática) |
 | `ReglaJardineriaTest` | 5 | RN-03 (solo turno mañana, descanso dominical) |
 | `ExportadorReportesTest` | 5 | RF21 (Excel con números reales y bloqueado contra edición, PDF válido) |
 
@@ -58,6 +58,16 @@ Marca cada casilla al comprobarla.
 - [ ] Marcar salida antes del fin del turno: se registra, pero aparece la incidencia SALIDA_ANTICIPADA.
 - [ ] Marcar salida: registrada. Marcar otra vez: "ya tienes registrada…".
 - [ ] El operario puede cerrar sesión desde la pantalla de marcación.
+
+### App instalable y marcación sin internet
+Necesita el sitio con HTTPS (en el VPS) o `localhost` con el build de producción: el service worker no funciona con `ng serve`.
+- [ ] Activar el kiosco de una sede desde el panel y luego abrir `/kiosco` en ese equipo: muestra el QR sin iniciar sesión.
+- [ ] Desconectar el internet del kiosco: el QR se sigue renovando cada 30 s y aparece "Sin internet".
+- [ ] Instalar la app en el celular del operario (Chrome → Instalar app) e iniciar sesión con señal.
+- [ ] Cerrar la app, activar el modo avión y abrirla de nuevo: abre sin pedir sesión.
+- [ ] En modo avión, escanear el QR y guardar la marcación: aparece en "marcaciones por enviar".
+- [ ] Quitar el modo avión: la marcación se envía sola y en Asistencias sale con la hora del QR y la etiqueta "sin conexión".
+- [ ] Guardar sin señal una entrada y una salida con el mismo QR: la salida se rechaza con QR_REUTILIZADO.
 
 ### Alertas e incidencias (RF15–RF16)
 - [ ] El badge rojo del supervisor muestra el total de incidencias pendientes (se actualiza cada 30 s).

@@ -21,6 +21,8 @@ import { QrKioscoComponent } from './components/qr-kiosco/qr-kiosco.component';
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'marcacion', component: MarcacionComponent, canActivate: [authGuard] },
+  // Kiosco de la sede: sin sesión, funciona sin internet una vez activado desde el panel
+  { path: 'kiosco', component: QrKioscoComponent },
   { 
     path: 'dashboard', 
     component: DashboardComponent,

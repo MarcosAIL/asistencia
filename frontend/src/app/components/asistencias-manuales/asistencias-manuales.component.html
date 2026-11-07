@@ -92,8 +92,8 @@
                 <div class="font-semibold">{{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}</div>
                 <div class="text-xs text-gray-500 font-mono">DNI: {{ a.usuario?.dni || '-' }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaEntrada || '--:--' }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaSalida || '--:--' }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaEntrada || '--:--' }}<span *ngIf="a.entradaSinConexion" class="ml-1 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Marcada sin internet y enviada después">sin conexión</span></td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ a.horaSalida || '--:--' }}<span *ngIf="a.salidaSinConexion" class="ml-1 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="Marcada sin internet y enviada después">sin conexión</span></td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span class="px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full"
                       [ngClass]="{

@@ -123,9 +123,14 @@ server {
     root /var/www/asistencia;
     index index.html;
 
-    # Rutas de Angular (recarga de página en /dashboard/..., /marcacion)
+    # Rutas de Angular (recarga de página en /dashboard/..., /marcacion, /kiosco)
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    # App instalable: estos archivos no se guardan en caché, para que los celulares reciban las actualizaciones
+    location ~ ^/(index\.html|ngsw\.json|ngsw-worker\.js|manifest\.webmanifest)$ {
+        add_header Cache-Control "no-cache";
     }
 
     # Backend Spring Boot
@@ -150,4 +155,30 @@ sudo certbot --nginx -d asistencia.midominio.com
 1. Ingresar con `admin` / `ADMIN_PASSWORD` y cambiar la contraseña.
 2. Registrar sedes con sus coordenadas GPS y radio, y luego las áreas.
 3. Registrar el personal y asignarles un área: sin área no pueden marcar.
-4. Abrir **Kiosco QR de Marcación** en la tablet o PC de cada sede.
+4. Activar el kiosco de cada sede (ver sección 8).
+
+## 8. App instalable y marcación sin internet
+
+El sistema es una app instalable (PWA): se abre desde un ícono en el celular y funciona sin señal.
+
+### Kiosco de la sede (tablet o PC)
+
+1. **Con internet**, ingresar como administrador o supervisor, abrir **Kiosco QR de Marcación** y elegir la sede. El equipo guarda la clave de esa sede.
+2. En ese mismo equipo abrir `https://asistencia.midominio.com/kiosco` e instalar la app (menú de Chrome → **Instalar app**). Esa pantalla no necesita sesión.
+3. Desde entonces el QR se genera en el propio equipo, con o sin internet. Cuando hay internet, el kiosco corrige su reloj con la hora del servidor; si está desfasado más de 1 minuto, muestra un aviso.
+
+La clave del kiosco solo sirve para su sede. Si un equipo se pierde, cambiar `QR_SECRET` invalida todas las claves: hay que volver a activar los kioscos.
+
+### Celular del operario
+
+1. **Con señal**, abrir `https://asistencia.midominio.com` en Chrome, iniciar sesión y aceptar **Instalar app** (o menú → **Agregar a la pantalla principal**). Dar permiso de cámara y de ubicación.
+2. Sin señal, el operario abre la app, escanea el QR del kiosco y presiona **Guardar Marcación en el Celular**. El GPS funciona sin datos, aunque tarda más en ubicarse.
+3. Al recuperar la señal, la app envía sola las marcaciones guardadas (también con el botón **Enviar ahora**). Se aceptan hasta 7 días después (`marcacion.sin-conexion.max-dias`).
+
+La hora registrada es la del QR, firmada por el kiosco: el operario no puede cambiarla adelantando o atrasando su celular. Además:
+
+- si el QR se escaneó mucho después de generarse (por ejemplo, una foto), queda la incidencia `SIN_CONEXION_DESFASE`;
+- si la marcación llega después de que el sistema registró la falta automática, la falta se reemplaza y queda la incidencia `SINCRONIZACION_TARDIA`;
+- en **Asistencias** las horas marcadas sin internet llevan la etiqueta "sin conexión".
+
+La sesión del operario dura 24 h. Si vence sin señal, puede seguir marcando: lo guardado se envía cuando vuelva a iniciar sesión con señal.
