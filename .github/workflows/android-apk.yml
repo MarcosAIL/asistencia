@@ -1,0 +1,73 @@
+# Genera el APK de la app de asistencia (Angular + Capacitor) en cada cambio del frontend.
+# El APK queda en la pestaña Actions → la ejecución → Artifacts → "asistencia-apk".
+name: APK Android
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Dirección del backend, ej. https://asistencia.midominio.com/api (vacío = variable API_URL del repositorio)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Dirección del servidor
+        env:
+          API_URL: ${{ inputs.api_url || vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::warning title=Falta API_URL::El APK usa la dirección de ejemplo https://asistencia.midominio.com/api y no podrá iniciar sesión. Configura la variable API_URL del repositorio con la dirección HTTPS del VPS."
+          else
+            sed -i "s#https://asistencia.midominio.com/api#${API_URL}#" src/environments/environment.android.ts
+          fi
+          grep apiUrl src/environments/environment.android.ts
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar la app web para Android
+        run: npx ng build -c production,android
+
+      - name: Copiar la app al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar el APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
+          cp app/build/outputs/apk/debug/app-debug.apk "asistencia-v1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asistencia-apk
+          path: frontend/android/asistencia-v1.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 90

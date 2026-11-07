@@ -182,3 +182,23 @@ La hora registrada es la del QR, firmada por el kiosco: el operario no puede cam
 - en **Asistencias** las horas marcadas sin internet llevan la etiqueta "sin conexión".
 
 La sesión del operario dura 24 h. Si vence sin señal, puede seguir marcando: lo guardado se envía cuando vuelva a iniciar sesión con señal.
+
+## 9. APK Android
+
+Además de instalarse desde Chrome, la app se distribuye como APK. GitHub Actions lo genera solo (`.github/workflows/android-apk.yml`) cada vez que cambia el frontend.
+
+1. **Dirección del servidor (una sola vez):** en GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**, con nombre `API_URL` y valor `https://asistencia.midominio.com/api` (el dominio real del VPS, con HTTPS). Sin esta variable el APK se genera con la dirección de ejemplo y no puede iniciar sesión.
+2. **Generar:** se genera solo con cada push al frontend. Para generarlo a mano: **Actions → APK Android → Run workflow**.
+3. **Descargar:** **Actions →** la última ejecución **→ Artifacts → asistencia-apk** (un `.zip` con `asistencia-v1.0.N.apk`). Se guarda 90 días.
+4. **Instalar:** pasar el `.apk` al celular (WhatsApp, cable o Drive), abrirlo y permitir **Instalar apps desconocidas**. Al abrir la app, aceptar los permisos de cámara y ubicación.
+
+Cada APK nuevo se instala encima del anterior sin perder las marcaciones guardadas, porque todos usan la misma firma (`frontend/android/app/asistencia-debug.keystore`). Esa firma es de pruebas: para publicar en Play Store hay que crear una firma privada y guardarla en los *secrets* de GitHub.
+
+Para generarlo en una PC (necesita Java 21 y Android SDK):
+
+```bash
+cd frontend
+npx ng build -c production,android
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
