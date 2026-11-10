@@ -43,7 +43,9 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
   error = '';
   cargando = false;
   // Dirección del sitio (en el APK la app vive en el celular: se toma la del servidor)
-  readonly urlKiosco = `${new URL(environment.apiUrl, window.location.origin).origin}/kiosco`;
+  readonly urlKiosco = `${(window as any).Capacitor?.isNativePlatform?.()
+    ? new URL(environment.apiUrl).origin
+    : window.location.origin}/kiosco`;
 
   private timerSegundos: any;
   private timerReloj: any;
