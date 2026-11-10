@@ -47,6 +47,9 @@ public class ReporteController {
     @Autowired
     private AreaRepository areaRepository;
 
+    @Autowired
+    private com.asistencia.backend.repository.ObservacionTareoRepository observacionTareoRepository;
+
     private static final String[] MESES = {"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
             "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"};
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -68,6 +71,10 @@ public class ReporteController {
         YearMonth anioMes = YearMonth.of(year, month);
         LocalDate start = anioMes.atDay(1);
         LocalDate end = anioMes.atEndOfMonth();
+        java.util.Map<Long, ObservacionTareo> observaciones = new java.util.HashMap<>();
+        for (ObservacionTareo o : observacionTareoRepository.findByAnioAndMes(year, month)) {
+            observaciones.put(o.getUsuario().getId(), o);
+        }
 
         for (Usuario u : usuarios) {
             if (Boolean.TRUE.equals(u.getEliminado())) {
@@ -97,7 +104,14 @@ public class ReporteController {
             dto.setNombres(u.getNombres());
             dto.setApellidos(u.getApellidos());
             dto.setDni(u.getDni());
-            
+            dto.setFechaIngreso(u.getFechaIngreso());
+            dto.setTipoContrato(u.getTipoContrato() != null ? u.getTipoContrato() : "PLANILLA");
+            dto.setBanco(u.getBanco());
+            dto.setNumeroCuenta(u.getNumeroCuenta());
+            dto.setRegimenPensionario(u.getRegimenPensionario());
+            ObservacionTareo obs = observaciones.get(u.getId());
+            dto.setObservacion(obs != null ? obs.getTexto() : null);
+
             int faltas = 0;
             int tardanzas = 0;
             long minsTardanza = 0;
@@ -158,6 +172,17 @@ public class ReporteController {
                 }
             }
             
+            // Ausencias registradas en días sin turno asignado (ej. vacaciones) también son justificadas
+            for (Asistencia a : asistencias) {
+                boolean tieneTurno = asignaciones.stream().anyMatch(x -> x.getFecha().equals(a.getFecha()));
+                if (!tieneTurno && a.getHoraEntrada() == null && "JUSTIFICADO".equalsIgnoreCase(a.getEstado())
+                        && !a.getFecha().isAfter(ahora.toLocalDate())) {
+                    justificados++;
+                }
+            }
+
+            llenarDias(dto, anioMes, asignaciones, asistencias, u.getFechaIngreso(), ahora);
+
             dto.setDiasAsistidos(diasAsistidos);
             dto.setJustificados(justificados);
             dto.setFaltas(faltas);
@@ -186,15 +211,16 @@ public class ReporteController {
         
         // BOM UTF-8 para que Excel muestre bien las tildes y la ñ
         StringBuilder csvBuilder = new StringBuilder("\uFEFF");
-        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Justificados,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras\n");
+        csvBuilder.append("DNI,Nombres,Apellidos,Dias Asignados,Dias Asistidos,Justificados,Faltas,Tardanzas,Minutos Tardanza,Horas Esperadas,Horas Reales,Horas Extras,Observaciones\n");
 
         if (datos != null) {
             for (ReporteTareoDTO d : datos) {
-                csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f\n",
+                csvBuilder.append(String.format(java.util.Locale.US, "%s,%s,%s,%d,%d,%d,%d,%d,%d,%.2f,%.2f,%.2f,%s\n",
                     csvCampo(d.getDni()), csvCampo(d.getNombres()), csvCampo(d.getApellidos()),
                     d.getDiasAsignados(), d.getDiasAsistidos(), d.getJustificados(), d.getFaltas(),
                     d.getTardanzas(), d.getTotalMinutosTardanza(),
-                    d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()
+                    d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras(),
+                    csvCampo(d.getObservacion())
                 ));
             }
         }
@@ -289,7 +315,8 @@ public class ReporteController {
 
             if (asistencia != null && "JUSTIFICADO".equalsIgnoreCase(asistencia.getEstado())) {
                 dto.setEstado("JUSTIFICADO");
-                dto.setObservacion(asistencia.getMotivoJustificacion());
+                String tipo = asistencia.getTipoAusencia() != null ? NOMBRES_AUSENCIA.getOrDefault(asistencia.getTipoAusencia(), asistencia.getTipoAusencia()) + ": " : "";
+                dto.setObservacion(tipo + valor(asistencia.getMotivoJustificacion()));
             } else if (asistencia == null || asistencia.getHoraEntrada() == null) {
                 if (ahora.isBefore(inicio)) {
                     dto.setEstado("PROGRAMADO");
@@ -318,6 +345,10 @@ public class ReporteController {
                 if (asistencia.getMotivoJustificacion() != null && dto.getObservacion() == null) {
                     dto.setObservacion(asistencia.getMotivoJustificacion());
                 }
+            }
+            if (asistencia != null && asistencia.getObservacion() != null) {
+                dto.setObservacion(dto.getObservacion() == null ? asistencia.getObservacion()
+                        : dto.getObservacion() + " | " + asistencia.getObservacion());
             }
             reporte.add(dto);
         }
@@ -351,8 +382,110 @@ public class ReporteController {
         return descarga(archivo, MediaType.APPLICATION_PDF, "reporte_diario_" + fecha + ".pdf");
     }
 
+    // Formato tareo de RR. HH.: grilla por día del mes, una hoja para PLANILLA y otra para RH
+    @GetMapping("/exportar/formato-tareo")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<byte[]> exportarFormatoTareo(
+            @RequestParam int year,
+            @RequestParam int month,
+            @RequestParam(required = false) Long sedeId,
+            @RequestParam(required = false) Long areaId,
+            @RequestParam(required = false) Long usuarioId) {
+        List<ReporteTareoDTO> datos = getTareoMensual(year, month, sedeId, areaId, usuarioId).getBody();
+        if (datos == null) datos = new ArrayList<>();
+        Comparator<ReporteTareoDTO> orden = Comparator.comparing(d -> valor(d.getApellidos()).toUpperCase());
+        List<ReporteTareoDTO> planilla = datos.stream().filter(d -> !"RH".equalsIgnoreCase(d.getTipoContrato())).sorted(orden).toList();
+        List<ReporteTareoDTO> rh = datos.stream().filter(d -> "RH".equalsIgnoreCase(d.getTipoContrato())).sorted(orden).toList();
+        String periodo = "MES DE " + MESES[month - 1].toUpperCase() + " DEL " + year;
+        String lugar = descripcionFiltros(sedeId, areaId).toUpperCase();
+        byte[] archivo = ExportadorReportes.excelFormatoTareo(YearMonth.of(year, month), periodo, lugar, planilla, rh);
+        return descarga(archivo, XLSX, "formato_tareo_" + year + "_" + month + ".xlsx");
+    }
+
+    // Guarda (o borra si viene vacía) la observación mensual de RR. HH. de un trabajador
+    @PutMapping("/tareo/observacion")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> guardarObservacionTareo(@RequestBody java.util.Map<String, Object> body) {
+        Object uid = body.get("usuarioId");
+        Object anio = body.get("year");
+        Object mes = body.get("month");
+        if (uid == null || anio == null || mes == null) {
+            return ResponseEntity.badRequest().body("usuarioId, year y month son obligatorios.");
+        }
+        Usuario usuario = usuarioRepository.findById(Long.valueOf(uid.toString())).orElse(null);
+        if (usuario == null) {
+            return ResponseEntity.badRequest().body("Trabajador no encontrado.");
+        }
+        int y = Integer.parseInt(anio.toString());
+        int m = Integer.parseInt(mes.toString());
+        if (m < 1 || m > 12) {
+            return ResponseEntity.badRequest().body("Mes no válido.");
+        }
+        String texto = body.get("observacion") == null ? "" : body.get("observacion").toString().trim();
+        if (texto.length() > 500) texto = texto.substring(0, 500);
+
+        Optional<ObservacionTareo> existente = observacionTareoRepository.findByUsuarioAndAnioAndMes(usuario, y, m);
+        if (texto.isEmpty()) {
+            existente.ifPresent(observacionTareoRepository::delete);
+            return ResponseEntity.ok("Observación eliminada.");
+        }
+        ObservacionTareo obs = existente.orElseGet(ObservacionTareo::new);
+        obs.setUsuario(usuario);
+        obs.setAnio(y);
+        obs.setMes(m);
+        obs.setTexto(texto);
+        observacionTareoRepository.save(obs);
+        return ResponseEntity.ok("Observación guardada.");
+    }
+
+    private static final java.util.Map<String, String> NOMBRES_AUSENCIA = java.util.Map.of(
+            "V", "Vacaciones",
+            "CITT", "Certificado de incapacidad temporal",
+            "DM", "Descanso médico",
+            "LS", "Licencia sin goce de haber",
+            "F", "Feriado gozado");
+
+    // Calcula el código de tareo de cada día del mes para un trabajador
+    private void llenarDias(ReporteTareoDTO dto, YearMonth anioMes, List<AsignacionTurno> asignaciones,
+                            List<Asistencia> asistencias, LocalDate fechaIngreso, LocalDateTime ahora) {
+        java.util.Map<LocalDate, AsignacionTurno> porFechaAsig = new java.util.HashMap<>();
+        for (AsignacionTurno a : asignaciones) porFechaAsig.put(a.getFecha(), a);
+        java.util.Map<LocalDate, Asistencia> porFechaAsist = new java.util.HashMap<>();
+        for (Asistencia a : asistencias) porFechaAsist.put(a.getFecha(), a);
+
+        List<String> dias = new ArrayList<>();
+        int laborados = 0;
+        for (int d = 1; d <= anioMes.lengthOfMonth(); d++) {
+            LocalDate fecha = anioMes.atDay(d);
+            Asistencia asist = porFechaAsist.get(fecha);
+            AsignacionTurno asig = porFechaAsig.get(fecha);
+            String codigo;
+            if (asist != null && asist.getHoraEntrada() != null) {
+                codigo = "1";
+            } else if (asist != null && "JUSTIFICADO".equalsIgnoreCase(asist.getEstado())) {
+                codigo = asist.getTipoAusencia() != null ? asist.getTipoAusencia() : "J";
+            } else if (fechaIngreso != null && fecha.isBefore(fechaIngreso)) {
+                codigo = "";
+            } else if (asig != null) {
+                LocalDateTime fin = LocalDateTime.of(fecha, asig.getTurno().getHoraInicio())
+                        .plusMinutes(asig.getTurno().duracionMinutos());
+                codigo = ahora.isAfter(fin) ? "0" : "";
+            } else if (asist != null && "FALTA".equalsIgnoreCase(asist.getEstado())) {
+                codigo = "0";
+            } else {
+                // Hoy todavía puede marcar: solo los días ya pasados sin turno ni marcación son descanso
+                codigo = fecha.isBefore(ahora.toLocalDate()) ? "2" : "";
+            }
+            if ("1".equals(codigo)) laborados++;
+            dias.add(codigo);
+        }
+        dto.setDias(dias);
+        dto.setDiasLaborados(laborados);
+    }
+
     private static final List<String> ENCABEZADOS_TAREO = List.of("DNI", "Nombres", "Apellidos", "Días Asig.",
-            "Días Asist.", "Justif.", "Faltas", "Tardanzas", "Min. Tardanza", "Hrs Pactadas", "Hrs Reales", "Hrs Extras");
+            "Días Asist.", "Justif.", "Faltas", "Tardanzas", "Min. Tardanza", "Hrs Pactadas", "Hrs Reales", "Hrs Extras",
+            "Observaciones");
 
     private static final List<String> ENCABEZADOS_DIARIO = List.of("DNI", "Trabajador", "Sede", "Área", "Turno",
             "Horario", "Entrada", "Salida", "Estado", "Min. Tard.", "Hrs Trab.", "Observación");
@@ -363,7 +496,8 @@ public class ReporteController {
         for (ReporteTareoDTO d : datos) {
             filas.add(List.of(valor(d.getDni()), valor(d.getNombres()), valor(d.getApellidos()),
                     d.getDiasAsignados(), d.getDiasAsistidos(), d.getJustificados(), d.getFaltas(), d.getTardanzas(),
-                    d.getTotalMinutosTardanza(), d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras()));
+                    d.getTotalMinutosTardanza(), d.getHorasEsperadas(), d.getHorasTrabajadasReal(), d.getHorasExtras(),
+                    valor(d.getObservacion())));
         }
         return filas;
     }

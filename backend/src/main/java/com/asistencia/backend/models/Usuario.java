@@ -53,6 +53,21 @@ public class Usuario {
     @Column(length = 20)
     private String diaDescanso; // LUNES, MARTES, MIERCOLES, JUEVES, VIERNES, SABADO, DOMINGO
 
+    // Datos laborales que pide el formato de tareo
+    private java.time.LocalDate fechaIngreso;
+
+    @Column(length = 20)
+    private String tipoContrato; // PLANILLA o RH (recibo por honorarios)
+
+    @Column(length = 60)
+    private String banco;
+
+    @Column(length = 40)
+    private String numeroCuenta;
+
+    @Column(length = 40)
+    private String regimenPensionario; // ONP, INTEGRA, PRIMA, PROFUTURO, HABITAT
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "usuario_roles",
             joinColumns = @JoinColumn(name = "usuario_id"),

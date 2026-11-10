@@ -48,6 +48,26 @@ export class AsistenciasManualesComponent implements OnInit {
     motivoJustificacion: ''
   };
 
+  // Registro de ausencias por rango (vacaciones, descanso médico, licencias...)
+  showAusenciaModal = false;
+  guardandoAusencia = false;
+  ausenciaForm: any = {};
+
+  tiposAusencia = [
+    { codigo: 'V', nombre: 'Vacaciones' },
+    { codigo: 'DM', nombre: 'Descanso médico' },
+    { codigo: 'CITT', nombre: 'Certificado de incapacidad temporal' },
+    { codigo: 'LS', nombre: 'Licencia sin goce de haber' },
+    { codigo: 'F', nombre: 'Feriado gozado' }
+  ];
+
+  // Sustento PDF que se adjunta en los modales de asistencia manual
+  archivoSustento: File | null = null;
+  errorArchivo = '';
+  arrastrando = false;
+  guardando = false;
+  private readonly MAX_PDF = 5 * 1024 * 1024;
+
   message = '';
   isError = false;
 
@@ -128,10 +148,13 @@ export class AsistenciasManualesComponent implements OnInit {
       horaEntrada: asistencia.horaEntrada || '',
       horaSalida: asistencia.horaSalida || '',
       estado: asistencia.estado || 'PUNTUAL',
+      tipoAusencia: asistencia.tipoAusencia || null,
+      observacion: asistencia.observacion || '',
       motivoCambio: ''
     };
     this.message = '';
     this.isError = false;
+    this.quitarArchivo();
     this.showModal = true;
   }
 
@@ -147,16 +170,20 @@ export class AsistenciasManualesComponent implements OnInit {
       return;
     }
 
-    this.asistenciaService.updateManual(this.selectedAsistencia.id, this.form).subscribe({
+    this.guardando = true;
+    const id = this.selectedAsistencia.id;
+    this.asistenciaService.updateManual(id, this.form).subscribe({
       next: (res) => {
-        alert(res);
-        this.closeModal();
-        this.retrieveAsistencias();
-        if (this.activeTab === 'auditoria') {
-          this.retrieveAuditoria();
-        }
+        this.adjuntarSustento(id, res, () => {
+          this.closeModal();
+          this.retrieveAsistencias();
+          if (this.activeTab === 'auditoria') {
+            this.retrieveAuditoria();
+          }
+        });
       },
       error: (err) => {
+        this.guardando = false;
         this.isError = true;
         this.message = err.error || 'Error al modificar la asistencia.';
       }
@@ -171,10 +198,13 @@ export class AsistenciasManualesComponent implements OnInit {
       horaEntrada: '07:00:00',
       horaSalida: '15:00:00',
       estado: 'PUNTUAL',
+      tipoAusencia: null,
+      observacion: '',
       motivoJustificacion: ''
     };
     this.message = '';
     this.isError = false;
+    this.quitarArchivo();
     this.showCreateModal = true;
   }
 
@@ -197,15 +227,135 @@ export class AsistenciasManualesComponent implements OnInit {
       return;
     }
 
+    this.guardando = true;
     this.asistenciaService.createManual(this.createForm).subscribe({
       next: (res) => {
+        this.adjuntarSustento(res.id, res.mensaje, () => {
+          this.closeCreateModal();
+          this.retrieveAsistencias();
+        });
+      },
+      error: (err) => {
+        this.guardando = false;
+        this.isError = true;
+        this.message = err.error || 'Error al registrar la asistencia manual.';
+      }
+    });
+  }
+
+  // --- SUSTENTO PDF ---
+  elegirArchivo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.validarArchivo(input.files?.[0] || null);
+    input.value = '';
+  }
+
+  soltarArchivo(event: DragEvent): void {
+    event.preventDefault();
+    this.arrastrando = false;
+    this.validarArchivo(event.dataTransfer?.files?.[0] || null);
+  }
+
+  private validarArchivo(archivo: File | null): void {
+    this.errorArchivo = '';
+    if (!archivo) return;
+    const esPdf = archivo.type === 'application/pdf' || archivo.name.toLowerCase().endsWith('.pdf');
+    if (!esPdf) {
+      this.errorArchivo = 'Solo se aceptan archivos PDF.';
+      return;
+    }
+    if (archivo.size > this.MAX_PDF) {
+      this.errorArchivo = `El archivo pesa ${this.tamanoLegible(archivo.size)}; el máximo es 5 MB.`;
+      return;
+    }
+    this.archivoSustento = archivo;
+  }
+
+  quitarArchivo(): void {
+    this.archivoSustento = null;
+    this.errorArchivo = '';
+    this.arrastrando = false;
+  }
+
+  tamanoLegible(bytes: number): string {
+    return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  // Sube el PDF (si hay) después de guardar la asistencia y luego cierra el modal
+  private adjuntarSustento(id: number, mensaje: string, alTerminar: () => void): void {
+    if (!this.archivoSustento || !id) {
+      this.guardando = false;
+      alert(mensaje);
+      alTerminar();
+      return;
+    }
+    this.asistenciaService.subirSustento(id, this.archivoSustento).subscribe({
+      next: () => {
+        this.guardando = false;
+        alert(mensaje + '\nSustento PDF adjuntado.');
+        alTerminar();
+      },
+      error: (err) => {
+        this.guardando = false;
+        alert(mensaje + '\nPero el PDF no se pudo subir: ' + (err.error || 'error desconocido') + '. Puedes adjuntarlo con "Corregir".');
+        alTerminar();
+      }
+    });
+  }
+
+  verSustento(asistencia: any): void {
+    this.asistenciaService.descargarSustento(asistencia.id).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      },
+      error: () => alert('No se pudo abrir el sustento.')
+    });
+  }
+
+  nombreTipo(codigo: string): string {
+    return this.tiposAusencia.find(t => t.codigo === codigo)?.nombre || codigo;
+  }
+
+  // --- MODAL AUSENCIA POR RANGO ---
+  openAusenciaModal(): void {
+    const hoy = new Date().toISOString().split('T')[0];
+    this.ausenciaForm = {
+      usuarioId: null,
+      tipoAusencia: 'V',
+      desde: hoy,
+      hasta: hoy,
+      motivo: '',
+      observacion: ''
+    };
+    this.message = '';
+    this.isError = false;
+    this.showAusenciaModal = true;
+  }
+
+  closeAusenciaModal(): void {
+    this.showAusenciaModal = false;
+  }
+
+  saveAusencia(): void {
+    if (this.ausenciaForm.hasta < this.ausenciaForm.desde) {
+      this.isError = true;
+      this.message = 'La fecha "Hasta" no puede ser anterior a "Desde".';
+      return;
+    }
+    this.guardandoAusencia = true;
+    this.asistenciaService.registrarAusencia(this.ausenciaForm).subscribe({
+      next: (res) => {
+        this.guardandoAusencia = false;
         alert(res);
-        this.closeCreateModal();
+        this.closeAusenciaModal();
         this.retrieveAsistencias();
       },
       error: (err) => {
+        this.guardandoAusencia = false;
         this.isError = true;
-        this.message = err.error || 'Error al registrar la asistencia manual.';
+        this.message = err.error || 'Error al registrar la ausencia.';
       }
     });
   }

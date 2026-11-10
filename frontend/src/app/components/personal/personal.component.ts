@@ -46,6 +46,8 @@ export class PersonalComponent implements OnInit {
     { value: 'DOMINGO', label: 'Domingo (Típico 6x1)' }
   ];
 
+  regimenes = ['ONP', 'INTEGRA', 'PRIMA', 'PROFUTURO', 'HABITAT'];
+
   isEditMode = false;
   editingUserId: number | null = null;
 
@@ -135,7 +137,12 @@ export class PersonalComponent implements OnInit {
         username: user.username,
         password: '', // Leave blank for edit
         roles: [...user.roles],
-        diaDescanso: user.diaDescanso || (user.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE') ? 'MARTES' : 'DOMINGO')
+        diaDescanso: user.diaDescanso || (user.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE') ? 'MARTES' : 'DOMINGO'),
+        tipoContrato: user.tipoContrato || 'PLANILLA',
+        fechaIngreso: user.fechaIngreso || null,
+        banco: user.banco || '',
+        numeroCuenta: user.numeroCuenta || '',
+        regimenPensionario: user.regimenPensionario || null
       };
       if (user.roles && user.roles.length > 0) {
         this.selectedRoleId = user.roles[0].id.toString();
@@ -155,7 +162,12 @@ export class PersonalComponent implements OnInit {
         username: '',
         password: '',
         roles: [],
-        diaDescanso: 'DOMINGO'
+        diaDescanso: 'DOMINGO',
+        tipoContrato: 'PLANILLA',
+        fechaIngreso: null,
+        banco: '',
+        numeroCuenta: '',
+        regimenPensionario: null
       };
       this.selectedRoleId = '';
       this.selectedCategoriaId = '';
@@ -184,6 +196,9 @@ export class PersonalComponent implements OnInit {
     } else {
       this.nuevoUsuario.categoria = null;
     }
+
+    if (!this.nuevoUsuario.fechaIngreso) this.nuevoUsuario.fechaIngreso = null;
+    if (this.nuevoUsuario.tipoContrato === 'RH') this.nuevoUsuario.regimenPensionario = null;
 
     // Vincular Áreas
     this.nuevoUsuario.areas = this.selectedAreaIds.map(id => ({ id }));

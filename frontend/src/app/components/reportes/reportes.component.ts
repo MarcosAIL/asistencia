@@ -15,6 +15,22 @@ import { environment } from '../../../environments/environment';
 })
 export class ReportesComponent implements OnInit {
   vista: 'mensual' | 'diario' = 'mensual';
+  // Dos formatos del tareo mensual: resumen de horas o la grilla por días que usa RR. HH.
+  formatoMensual: 'resumen' | 'formato' = 'resumen';
+  diasMes: { dia: number; letra: string; domingo: boolean }[] = [];
+  guardandoObs: { [usuarioId: number]: 'guardando' | 'ok' | 'error' } = {};
+
+  leyenda = [
+    { codigo: '1', nombre: 'Laboró' },
+    { codigo: '2', nombre: 'Descanso' },
+    { codigo: '0', nombre: 'Falta' },
+    { codigo: 'V', nombre: 'Vacaciones' },
+    { codigo: 'DM', nombre: 'Descanso médico' },
+    { codigo: 'CITT', nombre: 'Incapacidad temporal' },
+    { codigo: 'LS', nombre: 'Licencia sin goce' },
+    { codigo: 'F', nombre: 'Feriado gozado' },
+    { codigo: 'J', nombre: 'Justificado (otro)' }
+  ];
   reporte: any[] = [];
   reporteDiario: any[] = [];
   fechaDiaria: string = this.hoyLocal();
@@ -105,9 +121,11 @@ export class ReportesComponent implements OnInit {
     const aId = this.selectedAreaId ? Number(this.selectedAreaId) : null;
     const uId = this.selectedUsuarioId ? Number(this.selectedUsuarioId) : null;
 
+    this.calcularDiasMes();
     this.reporteService.getTareoMensual(this.selectedYear, this.selectedMonth, sId, aId, uId).subscribe({
       next: (data) => {
         this.reporte = data;
+        this.reporte.forEach(r => r._obsGuardada = r.observacion || '');
         this.loading = false;
       },
       error: (e) => {
@@ -115,6 +133,56 @@ export class ReportesComponent implements OnInit {
         this.loading = false;
       }
     });
+  }
+
+  private calcularDiasMes(): void {
+    const letras = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+    const y = Number(this.selectedYear);
+    const m = Number(this.selectedMonth);
+    const total = new Date(y, m, 0).getDate();
+    this.diasMes = Array.from({ length: total }, (_, i) => {
+      const dow = new Date(y, m - 1, i + 1).getDay();
+      return { dia: i + 1, letra: letras[dow], domingo: dow === 0 };
+    });
+  }
+
+  // Clases de color para cada código del formato tareo
+  claseCodigo(codigo: string): string {
+    switch (codigo) {
+      case '1': return 'bg-emerald-50 text-emerald-800';
+      case '2': return 'bg-gray-100 text-gray-500';
+      case '0': return 'bg-red-100 text-red-700 font-bold';
+      case 'V': return 'bg-green-200 text-green-900 font-bold';
+      case 'DM': case 'CITT': return 'bg-orange-100 text-orange-800 font-bold';
+      case 'LS': return 'bg-violet-100 text-violet-800 font-bold';
+      case 'F': return 'bg-yellow-100 text-yellow-800 font-bold';
+      case 'J': return 'bg-cyan-100 text-cyan-800 font-bold';
+      default: return 'text-gray-300';
+    }
+  }
+
+  // Guarda la observación mensual al salir del campo (solo si cambió)
+  guardarObservacion(r: any): void {
+    const texto = (r.observacion || '').trim();
+    if (texto === (r._obsGuardada || '')) return;
+    this.guardandoObs[r.usuarioId] = 'guardando';
+    this.reporteService.guardarObservacionTareo(r.usuarioId, Number(this.selectedYear), Number(this.selectedMonth), texto).subscribe({
+      next: () => {
+        r.observacion = texto;
+        r._obsGuardada = texto;
+        this.guardandoObs[r.usuarioId] = 'ok';
+        setTimeout(() => { if (this.guardandoObs[r.usuarioId] === 'ok') delete this.guardandoObs[r.usuarioId]; }, 2000);
+      },
+      error: () => this.guardandoObs[r.usuarioId] = 'error'
+    });
+  }
+
+  exportarFormatoTareo(): void {
+    const sId = this.selectedSedeId ? Number(this.selectedSedeId) : null;
+    const aId = this.selectedAreaId ? Number(this.selectedAreaId) : null;
+    const uId = this.selectedUsuarioId ? Number(this.selectedUsuarioId) : null;
+    this.descargar(this.reporteService.exportarFormatoTareo(this.selectedYear, this.selectedMonth, sId, aId, uId),
+      `formato_tareo_${this.selectedYear}_${this.selectedMonth}.xlsx`);
   }
 
   limpiarFiltros(): void {
@@ -168,6 +236,10 @@ export class ReportesComponent implements OnInit {
       nombre = `tareo_${this.selectedYear}_${this.selectedMonth}.${extension}`;
     }
 
+    this.descargar(peticion, nombre);
+  }
+
+  private descargar(peticion: Observable<Blob>, nombre: string): void {
     this.exportando = true;
     peticion.subscribe({
       next: (blob: Blob) => {

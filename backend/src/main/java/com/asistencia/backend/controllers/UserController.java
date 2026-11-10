@@ -172,6 +172,11 @@ public class UserController {
             user.setTelefono(updatedUsuario.getTelefono());
             user.setUsername(updatedUsuario.getUsername());
             user.setDiaDescanso(updatedUsuario.getDiaDescanso());
+            user.setFechaIngreso(updatedUsuario.getFechaIngreso());
+            user.setTipoContrato(updatedUsuario.getTipoContrato());
+            user.setBanco(updatedUsuario.getBanco());
+            user.setNumeroCuenta(updatedUsuario.getNumeroCuenta());
+            user.setRegimenPensionario(updatedUsuario.getRegimenPensionario());
             
             if (updatedUsuario.getPassword() != null && !updatedUsuario.getPassword().isEmpty()) {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));

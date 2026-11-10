@@ -53,4 +53,20 @@ public class Asistencia {
 
     @Column(length = 255)
     private String motivoJustificacion;
+
+    // Tipo de ausencia justificada para el tareo: V, CITT, DM, LS, F (null = otro motivo)
+    @Column(length = 10)
+    private String tipoAusencia;
+
+    // Observación libre del supervisor sobre el día (se muestra en reportes)
+    @Column(length = 500)
+    private String observacion;
+
+    // Sustento PDF (cita médica, certificado...): nombre interno en disco y nombre original del archivo
+    @Column(length = 80)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String sustentoArchivo;
+
+    @Column(length = 255)
+    private String sustentoNombre;
 }

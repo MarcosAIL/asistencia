@@ -55,6 +55,11 @@ public class AsistenciaScheduler {
         LocalDateTime fin = inicio.plusMinutes(turno.duracionMinutos()); // soporta cruce de medianoche y turnos de 24 h
 
         Optional<Asistencia> asistenciaOpt = asistenciaRepository.findByUsuarioAndFecha(asignacion.getUsuario(), fecha);
+        // Día justificado de antemano (vacaciones, descanso médico, licencia...): no es falta ni genera alertas
+        if (asistenciaOpt.isPresent() && "JUSTIFICADO".equalsIgnoreCase(asistenciaOpt.get().getEstado())
+                && asistenciaOpt.get().getHoraEntrada() == null) {
+            return;
+        }
         boolean sinEntrada = asistenciaOpt.isEmpty() || asistenciaOpt.get().getHoraEntrada() == null;
 
         // RF16: Alertar si pasaron 2 horas desde el inicio del turno (y aún está en curso) sin marcar entrada

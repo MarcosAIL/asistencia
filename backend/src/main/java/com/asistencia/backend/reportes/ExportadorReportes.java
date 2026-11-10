@@ -1,5 +1,6 @@
 package com.asistencia.backend.reportes;
 
+import com.asistencia.backend.payload.response.ReporteTareoDTO;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.FontFactory;
@@ -178,6 +179,238 @@ public final class ExportadorReportes {
         doc.add(tabla);
         doc.close();
         return out.toByteArray();
+    }
+
+    private static final String[] LETRAS_DIA = {"L", "M", "M", "J", "V", "S", "D"};
+
+    /**
+     * Formato tareo de RR. HH.: una fila por trabajador y una columna por día del mes con su código
+     * (1 laboró, 2 descanso, 0 falta, V, CITT, DM, LS, F, J). Hoja PLANILLA y hoja RH.
+     */
+    public static byte[] excelFormatoTareo(java.time.YearMonth mes, String periodo, String lugar,
+                                           List<ReporteTareoDTO> planilla, List<ReporteTareoDTO> rh) {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            EstilosTareo e = new EstilosTareo(wb);
+            hojaTareo(wb, e, "PLANILLA", "TAREO PLANILLA - " + lugar + " - " + periodo, mes, planilla, false);
+            hojaTareo(wb, e, "RH", "TAREO RH - " + lugar + " - " + periodo, mes, rh, true);
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalStateException("No se pudo generar el formato de tareo", ex);
+        }
+    }
+
+    private static void hojaTareo(XSSFWorkbook wb, EstilosTareo e, String nombreHoja, String titulo,
+                                  java.time.YearMonth mes, List<ReporteTareoDTO> filas, boolean esRh) {
+        XSSFSheet hoja = wb.createSheet(nombreHoja);
+        int nDias = mes.lengthOfMonth();
+        // Columnas: N°, DNI, Ap. paterno, Ap. materno, Nombres, F. ingreso, Banco, Rég. pensión / N° cuenta, días..., Días lab., Obs.
+        int colDia0 = 8;
+        int colLab = colDia0 + nDias;
+        int colObs = colLab + 1;
+
+        Row filaTitulo = hoja.createRow(1);
+        filaTitulo.setHeightInPoints(30);
+        Cell celdaTitulo = filaTitulo.createCell(0);
+        celdaTitulo.setCellValue(titulo);
+        celdaTitulo.setCellStyle(e.titulo);
+        hoja.addMergedRegion(new CellRangeAddress(1, 1, 0, colObs));
+        hoja.createRow(2).createCell(0).setCellValue("Generado: " + LocalDateTime.now().format(FORMATO_GENERADO));
+
+        int r1 = 4, r2 = 5;
+        Row h1 = hoja.createRow(r1);
+        Row h2 = hoja.createRow(r2);
+        String[] fijos = {"N°", "DNI", "APELLIDOS", "", "NOMBRES", "FECHA DE INGRESO", "BANCO",
+                esRh ? "N° CUENTA" : "RÉG. PENSIÓN"};
+        for (int c = 0; c < fijos.length; c++) {
+            celda(h1, c, fijos[c], e.encabezado);
+            celda(h2, c, "", e.encabezado);
+        }
+        hoja.addMergedRegion(new CellRangeAddress(r1, r2, 2, 3));
+        for (int c : new int[]{0, 1, 4, 5, 6, 7}) {
+            hoja.addMergedRegion(new CellRangeAddress(r1, r2, c, c));
+        }
+        for (int d = 1; d <= nDias; d++) {
+            java.time.DayOfWeek dow = mes.atDay(d).getDayOfWeek();
+            CellStyle st = dow == java.time.DayOfWeek.SUNDAY ? e.encabezadoDomingo : e.encabezado;
+            celda(h1, colDia0 + d - 1, LETRAS_DIA[dow.getValue() - 1], st);
+            Cell num = h2.createCell(colDia0 + d - 1);
+            num.setCellValue(d);
+            num.setCellStyle(st);
+        }
+        celda(h1, colLab, "DÍAS LABORADOS", e.encabezado);
+        celda(h2, colLab, "", e.encabezado);
+        celda(h1, colObs, "OBSERVACIONES", e.encabezado);
+        celda(h2, colObs, "", e.encabezado);
+        hoja.addMergedRegion(new CellRangeAddress(r1, r2, colLab, colLab));
+        hoja.addMergedRegion(new CellRangeAddress(r1, r2, colObs, colObs));
+
+        int r = r2 + 1;
+        int n = 1;
+        for (ReporteTareoDTO t : filas) {
+            Row row = hoja.createRow(r++);
+            Cell cn = row.createCell(0);
+            cn.setCellValue(n++);
+            cn.setCellStyle(e.centro);
+            celda(row, 1, texto(t.getDni()), e.centro);
+            String[] ap = separarApellidos(t.getApellidos());
+            celda(row, 2, ap[0], e.texto);
+            celda(row, 3, ap[1], e.texto);
+            celda(row, 4, texto(t.getNombres()), e.texto);
+            Cell fi = row.createCell(5);
+            if (t.getFechaIngreso() != null) {
+                fi.setCellValue(t.getFechaIngreso());
+                fi.setCellStyle(e.fecha);
+            } else {
+                fi.setCellStyle(e.centro);
+            }
+            celda(row, 6, texto(t.getBanco()), e.texto);
+            celda(row, 7, texto(esRh ? t.getNumeroCuenta() : t.getRegimenPensionario()), e.texto);
+            List<String> dias = t.getDias();
+            for (int d = 0; d < nDias; d++) {
+                String codigo = dias != null && d < dias.size() ? dias.get(d) : "";
+                Cell c = row.createCell(colDia0 + d);
+                if (codigo.matches("[0-2]")) {
+                    c.setCellValue(Integer.parseInt(codigo));
+                } else {
+                    c.setCellValue(codigo);
+                }
+                c.setCellStyle(e.estiloCodigo(codigo));
+            }
+            Cell lab = row.createCell(colLab);
+            lab.setCellValue(t.getDiasLaborados());
+            lab.setCellStyle(e.centroNegrita);
+            celda(row, colObs, texto(t.getObservacion()), e.texto);
+        }
+        if (filas.isEmpty()) {
+            Row row = hoja.createRow(r++);
+            celda(row, 0, "Sin trabajadores con contrato " + nombreHoja + " para los filtros seleccionados.", e.texto);
+            hoja.addMergedRegion(new CellRangeAddress(row.getRowNum(), row.getRowNum(), 0, colObs));
+        }
+
+        // Leyenda
+        r += 2;
+        Row ley = hoja.createRow(r++);
+        celda(ley, 1, "LEYENDA:", e.negrita);
+        String[][] leyenda = {
+                {"1", "DÍA LABORADO"}, {"2", "DESCANSO"}, {"0", "FALTA"}, {"V", "VACACIONES"},
+                {"CITT", "CERTIFICADO DE INCAPACIDAD TEMPORAL"}, {"DM", "DESCANSO MÉDICO"},
+                {"LS", "LICENCIA SIN GOCE DE HABER"}, {"F", "FERIADO GOZADO"}, {"J", "JUSTIFICADO (OTRO MOTIVO)"}};
+        for (String[] item : leyenda) {
+            Row row = hoja.createRow(r++);
+            celda(row, 1, item[0], e.estiloCodigo(item[0]));
+            celda(row, 2, item[1], e.texto);
+            hoja.addMergedRegion(new CellRangeAddress(row.getRowNum(), row.getRowNum(), 2, 4));
+        }
+
+        hoja.setColumnWidth(0, 5 * 256);
+        hoja.setColumnWidth(1, 11 * 256);
+        hoja.setColumnWidth(2, 15 * 256);
+        hoja.setColumnWidth(3, 15 * 256);
+        hoja.setColumnWidth(4, 24 * 256);
+        hoja.setColumnWidth(5, 12 * 256);
+        hoja.setColumnWidth(6, 14 * 256);
+        hoja.setColumnWidth(7, esRh ? 26 * 256 : 14 * 256);
+        for (int d = 0; d < nDias; d++) hoja.setColumnWidth(colDia0 + d, 5 * 256);
+        hoja.setColumnWidth(colLab, 11 * 256);
+        hoja.setColumnWidth(colObs, 50 * 256);
+        h1.setHeightInPoints(18);
+        hoja.createFreezePane(5, r2 + 1);
+        hoja.getPrintSetup().setLandscape(true);
+        hoja.setFitToPage(true);
+        hoja.getPrintSetup().setFitWidth((short) 1);
+        hoja.getPrintSetup().setFitHeight((short) 0);
+
+        bloquear(wb, hoja);
+    }
+
+    // "GONZALES RAMIREZ" -> ["GONZALES", "RAMIREZ"]; el segundo apellido puede ser compuesto
+    private static String[] separarApellidos(String apellidos) {
+        String a = texto(apellidos).trim().replaceAll("\\s+", " ");
+        int i = a.indexOf(' ');
+        return i < 0 ? new String[]{a, ""} : new String[]{a.substring(0, i), a.substring(i + 1)};
+    }
+
+    private static String texto(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static void celda(Row row, int col, String valor, CellStyle estilo) {
+        Cell c = row.createCell(col);
+        c.setCellValue(valor);
+        c.setCellStyle(estilo);
+    }
+
+    private static final class EstilosTareo {
+        final CellStyle titulo, encabezado, encabezadoDomingo, texto, centro, centroNegrita, negrita, fecha;
+        private final java.util.Map<String, CellStyle> codigos = new java.util.HashMap<>();
+        private final XSSFWorkbook wb;
+
+        EstilosTareo(XSSFWorkbook wb) {
+            this.wb = wb;
+            Font fTitulo = wb.createFont();
+            fTitulo.setBold(true);
+            fTitulo.setFontHeightInPoints((short) 13);
+            titulo = wb.createCellStyle();
+            titulo.setFont(fTitulo);
+            titulo.setAlignment(HorizontalAlignment.CENTER);
+            titulo.setVerticalAlignment(VerticalAlignment.CENTER);
+
+            Font fEnc = wb.createFont();
+            fEnc.setBold(true);
+            fEnc.setFontHeightInPoints((short) 9);
+            encabezado = wb.createCellStyle();
+            encabezado.setFont(fEnc);
+            encabezado.setAlignment(HorizontalAlignment.CENTER);
+            encabezado.setVerticalAlignment(VerticalAlignment.CENTER);
+            encabezado.setWrapText(true);
+            encabezado.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            encabezado.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            bordes(encabezado);
+            encabezadoDomingo = wb.createCellStyle();
+            encabezadoDomingo.cloneStyleFrom(encabezado);
+            encabezadoDomingo.setFillForegroundColor(IndexedColors.GREY_50_PERCENT.getIndex());
+
+            texto = wb.createCellStyle();
+            texto.setVerticalAlignment(VerticalAlignment.CENTER);
+            bordes(texto);
+            centro = wb.createCellStyle();
+            centro.cloneStyleFrom(texto);
+            centro.setAlignment(HorizontalAlignment.CENTER);
+            Font fNeg = wb.createFont();
+            fNeg.setBold(true);
+            centroNegrita = wb.createCellStyle();
+            centroNegrita.cloneStyleFrom(centro);
+            centroNegrita.setFont(fNeg);
+            negrita = wb.createCellStyle();
+            negrita.setFont(fNeg);
+            fecha = wb.createCellStyle();
+            fecha.cloneStyleFrom(centro);
+            fecha.setDataFormat(wb.createDataFormat().getFormat("dd/mm/yyyy"));
+        }
+
+        // Color de fondo según el código del día, para leer el tareo de un vistazo
+        CellStyle estiloCodigo(String codigo) {
+            return codigos.computeIfAbsent(codigo == null ? "" : codigo, c -> {
+                CellStyle st = wb.createCellStyle();
+                st.cloneStyleFrom(centro);
+                IndexedColors color = switch (c) {
+                    case "0" -> IndexedColors.ROSE;
+                    case "2" -> IndexedColors.GREY_25_PERCENT;
+                    case "V" -> IndexedColors.LIGHT_GREEN;
+                    case "DM", "CITT" -> IndexedColors.LIGHT_ORANGE;
+                    case "LS" -> IndexedColors.LAVENDER;
+                    case "F" -> IndexedColors.YELLOW;
+                    case "J" -> IndexedColors.LIGHT_TURQUOISE;
+                    default -> null;
+                };
+                if (color != null) {
+                    st.setFillForegroundColor(color.getIndex());
+                    st.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                }
+                return st;
+            });
+        }
     }
 
     // Impide editar celdas, filas, columnas y formato, y también agregar, borrar o renombrar hojas

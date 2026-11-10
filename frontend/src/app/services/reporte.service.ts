@@ -32,6 +32,17 @@ export class ReporteService {
     });
   }
 
+  // Formato tareo de RR. HH. (grilla por días, hojas PLANILLA y RH)
+  exportarFormatoTareo(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<Blob> {
+    return this.http.get(`${this.API_URL}/exportar/formato-tareo?year=${year}&month=${month}${this.filtros(sedeId, areaId, usuarioId)}`, {
+      responseType: 'blob'
+    });
+  }
+
+  guardarObservacionTareo(usuarioId: number, year: number, month: number, observacion: string): Observable<any> {
+    return this.http.put(`${this.API_URL}/tareo/observacion`, { usuarioId, year, month, observacion }, { responseType: 'text' });
+  }
+
   // RF20: reporte diario de asistencia
   getReporteDiario(fecha: string, sedeId?: number | null, areaId?: number | null): Observable<any[]> {
     return this.http.get<any[]>(`${this.API_URL}/diario?fecha=${fecha}${this.filtros(sedeId, areaId)}`);

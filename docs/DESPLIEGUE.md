@@ -74,6 +74,15 @@ DB_PASSWORD=<contraseña-segura>
 JWT_SECRET=<64 caracteres hex aleatorios>
 QR_SECRET=<cadena aleatoria larga>
 ADMIN_PASSWORD=<contraseña inicial del usuario admin>
+ARCHIVOS_DIR=/opt/asistencia/archivos
+```
+
+Carpeta donde se guardan los sustentos PDF de las asistencias manuales (máx. 5 MB cada uno). Debe
+existir fuera del `.jar` para que no se pierda al actualizar, y entrar en las copias de seguridad:
+
+```bash
+sudo mkdir -p /opt/asistencia/archivos
+sudo chown www-data:www-data /opt/asistencia/archivos
 ```
 
 Generar secretos con `openssl rand -hex 32`.
@@ -135,6 +144,8 @@ server {
 
     # Backend Spring Boot
     location /api/ {
+        # Sustentos PDF de hasta 5 MB (Nginx limita a 1 MB por defecto)
+        client_max_body_size 6m;
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
         # Se reemplaza (no se agrega) para que nadie falsifique su IP en el registro de accesos

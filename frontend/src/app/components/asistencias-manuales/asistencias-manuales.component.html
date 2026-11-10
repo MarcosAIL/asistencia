@@ -10,6 +10,11 @@
       </div>
 
       <div class="flex items-center gap-3">
+        <button *ngIf="activeTab === 'asistencias'" (click)="openAusenciaModal()"
+                class="inline-flex items-center px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+          <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+          Vacaciones / Licencias
+        </button>
         <button *ngIf="activeTab === 'asistencias'" (click)="openCreateModal()"
                 class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
@@ -105,9 +110,16 @@
                       }">
                   {{ a.estado || 'SIN ESTADO' }}
                 </span>
+                <span *ngIf="a.tipoAusencia" class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800" [title]="nombreTipo(a.tipoAusencia)">{{ a.tipoAusencia }}</span>
               </td>
-              <td class="px-6 py-4 text-xs text-gray-600 max-w-xs truncate" [title]="a.motivoJustificacion || 'Sin justificación'">
-                {{ a.motivoJustificacion || '-' }}
+              <td class="px-6 py-4 text-xs text-gray-600 max-w-xs" [title]="a.motivoJustificacion || 'Sin justificación'">
+                <div class="truncate">{{ a.motivoJustificacion || '-' }}</div>
+                <div *ngIf="a.observacion" class="truncate text-blue-700 mt-0.5" [title]="a.observacion">Obs.: {{ a.observacion }}</div>
+                <button *ngIf="a.sustentoNombre" type="button" (click)="verSustento(a)" [title]="a.sustentoNombre"
+                        class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-700 hover:bg-red-100 text-[11px] font-semibold">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                  Ver PDF
+                </button>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <button (click)="openModal(a)" class="inline-flex items-center text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors">
@@ -276,7 +288,7 @@
 
 <!-- MODAL 1: CORREGIR ASISTENCIA EXISTENTE (RF17) -->
 <div *ngIf="showModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
-  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto transform transition-all">
     <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
       <h3 class="text-lg font-bold text-gray-900">
         Modificar Asistencia - {{ selectedAsistencia?.fecha }}
@@ -321,6 +333,21 @@
           </select>
         </div>
 
+        <div *ngIf="form.estado === 'JUSTIFICADO'">
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Tipo de ausencia (para el tareo)</label>
+          <select name="tipoAusencia" [(ngModel)]="form.tipoAusencia" class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option [ngValue]="null">Otro motivo (J)</option>
+            <option *ngFor="let t of tiposAusencia" [ngValue]="t.codigo">{{ t.codigo }} - {{ t.nombre }}</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Observación <span class="text-gray-400 font-normal">(opcional, sale en los reportes)</span></label>
+          <textarea name="observacion" [(ngModel)]="form.observacion" rows="2" maxlength="500"
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm"
+                    placeholder="Ej: se retiró temprano con permiso del supervisor"></textarea>
+        </div>
+
         <div>
           <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria *</label>
           <textarea name="motivoCambio" [(ngModel)]="form.motivoCambio" required rows="3"
@@ -328,12 +355,41 @@
                     placeholder="Detalla obligatoriamente la causa que motiva el cambio..."></textarea>
         </div>
 
+        <!-- Sustento PDF (cita médica, certificado, constancia...) -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Sustento en PDF <span class="text-gray-400 font-normal">(opcional, máx. 5 MB)</span></label>
+          <div *ngIf="selectedAsistencia?.sustentoNombre && !archivoSustento" class="mb-2 flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="text-xs text-slate-600 truncate">Actual: <strong class="text-slate-800">{{ selectedAsistencia.sustentoNombre }}</strong></span>
+            <button type="button" (click)="verSustento(selectedAsistencia)" class="shrink-0 text-xs font-semibold text-blue-600 hover:text-blue-800">Ver</button>
+          </div>
+          <label *ngIf="!archivoSustento"
+                 (dragover)="$event.preventDefault(); arrastrando = true" (dragleave)="arrastrando = false" (drop)="soltarArchivo($event)"
+                 [ngClass]="arrastrando ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100 hover:border-gray-400'"
+                 class="flex flex-col items-center justify-center w-full px-4 py-5 border-2 border-dashed rounded-xl cursor-pointer transition-colors">
+            <svg class="w-8 h-8 text-gray-400 mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+            <span class="text-sm text-gray-700"><span class="font-semibold text-blue-600">Subir archivo</span> o arrástralo aquí</span>
+            <span class="text-[11px] text-gray-500 mt-0.5">Cita médica, certificado o constancia · Solo PDF · Máx. 5 MB</span>
+            <input type="file" accept="application/pdf,.pdf" class="hidden" (change)="elegirArchivo($event)">
+          </label>
+          <div *ngIf="archivoSustento" class="flex items-center gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50">
+            <div class="shrink-0 w-10 h-10 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-[10px] font-bold">PDF</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-gray-800 truncate" [title]="archivoSustento.name">{{ archivoSustento.name }}</div>
+              <div class="text-[11px] text-gray-500">{{ tamanoLegible(archivoSustento.size) }}</div>
+            </div>
+            <button type="button" (click)="quitarArchivo()" class="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" title="Quitar archivo">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+          <p *ngIf="errorArchivo" class="mt-1.5 text-xs text-red-600">{{ errorArchivo }}</p>
+        </div>
+
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
           <button type="button" (click)="closeModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
             Cancelar
           </button>
-          <button type="submit" [disabled]="f.invalid" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:bg-blue-300">
-            Guardar Modificación
+          <button type="submit" [disabled]="f.invalid || guardando" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold disabled:bg-blue-300">
+            {{ guardando ? 'Guardando...' : 'Guardar Modificación' }}
           </button>
         </div>
       </form>
@@ -343,7 +399,7 @@
 
 <!-- MODAL 2: CREAR ASISTENCIA MANUAL DESDE CERO (RF17) -->
 <div *ngIf="showCreateModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
-  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto transform transition-all">
     <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
       <h3 class="text-lg font-bold text-gray-900">
         Registrar Asistencia Manual desde Cero
@@ -406,6 +462,21 @@
           </select>
         </div>
 
+        <div *ngIf="createForm.estado === 'JUSTIFICADO'">
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Tipo de ausencia (para el tareo)</label>
+          <select name="tipoAusencia" [(ngModel)]="createForm.tipoAusencia" class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option [ngValue]="null">Otro motivo (J)</option>
+            <option *ngFor="let t of tiposAusencia" [ngValue]="t.codigo">{{ t.codigo }} - {{ t.nombre }}</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Observación <span class="text-gray-400 font-normal">(opcional, sale en los reportes)</span></label>
+          <textarea name="observacion" [(ngModel)]="createForm.observacion" rows="2" maxlength="500"
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm"
+                    placeholder="Ej: se retiró temprano con permiso del supervisor"></textarea>
+        </div>
+
         <div>
           <label class="block text-xs font-bold text-red-600 mb-1">Justificación Obligatoria para Auditoría *</label>
           <textarea name="motivoJustificacion" [(ngModel)]="createForm.motivoJustificacion" required rows="3"
@@ -413,12 +484,110 @@
                     placeholder="Explica por qué se realiza el alta manual (ej: falla del lector QR en sede, turno de emergencia)..."></textarea>
         </div>
 
+        <!-- Sustento PDF (cita médica, certificado, constancia...) -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Sustento en PDF <span class="text-gray-400 font-normal">(opcional, máx. 5 MB)</span></label>
+          <label *ngIf="!archivoSustento"
+                 (dragover)="$event.preventDefault(); arrastrando = true" (dragleave)="arrastrando = false" (drop)="soltarArchivo($event)"
+                 [ngClass]="arrastrando ? 'border-blue-500 bg-blue-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100 hover:border-gray-400'"
+                 class="flex flex-col items-center justify-center w-full px-4 py-5 border-2 border-dashed rounded-xl cursor-pointer transition-colors">
+            <svg class="w-8 h-8 text-gray-400 mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+            <span class="text-sm text-gray-700"><span class="font-semibold text-blue-600">Subir archivo</span> o arrástralo aquí</span>
+            <span class="text-[11px] text-gray-500 mt-0.5">Cita médica, certificado o constancia · Solo PDF · Máx. 5 MB</span>
+            <input type="file" accept="application/pdf,.pdf" class="hidden" (change)="elegirArchivo($event)">
+          </label>
+          <div *ngIf="archivoSustento" class="flex items-center gap-3 p-3 rounded-xl border border-emerald-200 bg-emerald-50">
+            <div class="shrink-0 w-10 h-10 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-[10px] font-bold">PDF</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-gray-800 truncate" [title]="archivoSustento.name">{{ archivoSustento.name }}</div>
+              <div class="text-[11px] text-gray-500">{{ tamanoLegible(archivoSustento.size) }}</div>
+            </div>
+            <button type="button" (click)="quitarArchivo()" class="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50" title="Quitar archivo">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+          <p *ngIf="errorArchivo" class="mt-1.5 text-xs text-red-600">{{ errorArchivo }}</p>
+        </div>
+
         <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
           <button type="button" (click)="closeCreateModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
             Cancelar
           </button>
-          <button type="submit" [disabled]="fc.invalid" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:bg-emerald-300">
-            Registrar Asistencia Manual
+          <button type="submit" [disabled]="fc.invalid || guardando" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold disabled:bg-emerald-300">
+            {{ guardando ? 'Guardando...' : 'Registrar Asistencia Manual' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 3: REGISTRAR AUSENCIA POR RANGO (vacaciones, descanso médico, licencias...) -->
+<div *ngIf="showAusenciaModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 transition-opacity z-50 flex justify-center items-center backdrop-blur-sm p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto transform transition-all">
+    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+      <h3 class="text-lg font-bold text-gray-900">Registrar Vacaciones / Descanso / Licencia</h3>
+      <button (click)="closeAusenciaModal()" class="text-gray-400 hover:text-gray-500 focus:outline-none">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="p-6">
+      <p class="text-xs text-gray-500 mb-4">
+        Los días del rango quedan justificados con su código (V, DM, CITT, LS, F): el sistema no los cuenta como falta
+        y aparecen así en el formato de tareo. Los días en que el trabajador sí marcó entrada no se modifican.
+      </p>
+
+      <div *ngIf="message" class="mb-4 p-3 rounded-lg text-xs" [ngClass]="{'bg-red-50 text-red-700': isError, 'bg-green-50 text-green-700': !isError}">
+        {{ message }}
+      </div>
+
+      <form (ngSubmit)="saveAusencia()" #fa="ngForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Trabajador *</label>
+          <select name="usuarioId" [(ngModel)]="ausenciaForm.usuarioId" required class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option [ngValue]="null" disabled>-- Selecciona un trabajador --</option>
+            <option *ngFor="let t of trabajadores" [ngValue]="t.id">{{ t.nombres }} {{ t.apellidos }} (DNI: {{ t.dni }})</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Tipo de ausencia *</label>
+          <select name="tipoAusencia" [(ngModel)]="ausenciaForm.tipoAusencia" required class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+            <option *ngFor="let t of tiposAusencia" [ngValue]="t.codigo">{{ t.codigo }} - {{ t.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Desde *</label>
+            <input type="date" name="desde" [(ngModel)]="ausenciaForm.desde" required class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hasta *</label>
+            <input type="date" name="hasta" [(ngModel)]="ausenciaForm.hasta" required class="block w-full border border-gray-300 rounded-lg p-2 text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-red-600 mb-1">Motivo / sustento *</label>
+          <textarea name="motivo" [(ngModel)]="ausenciaForm.motivo" required rows="2"
+                    class="block w-full border border-red-300 rounded-lg p-2 text-sm focus:ring-red-500 focus:border-red-500"
+                    placeholder="Ej: vacaciones programadas aprobadas por RR. HH. / certificado médico N° ..."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Observación <span class="text-gray-400 font-normal">(opcional)</span></label>
+          <textarea name="observacion" [(ngModel)]="ausenciaForm.observacion" rows="2" maxlength="500"
+                    class="block w-full border border-gray-300 rounded-lg p-2 text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
+          <button type="button" (click)="closeAusenciaModal()" class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">Cancelar</button>
+          <button type="submit" [disabled]="fa.invalid || guardandoAusencia" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-semibold disabled:bg-amber-300">
+            Registrar ausencia
           </button>
         </div>
       </form>

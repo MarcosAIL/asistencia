@@ -22,4 +22,7 @@ public class AsistenciaManualCreateRequest {
 
     @NotBlank(message = "El motivo de justificación es mandatorio para auditoría")
     private String motivoJustificacion;
+
+    private String tipoAusencia; // V, CITT, DM, LS, F (solo si el estado es JUSTIFICADO)
+    private String observacion;
 }
