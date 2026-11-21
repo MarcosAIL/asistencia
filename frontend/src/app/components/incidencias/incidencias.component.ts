@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IncidenciaService, Incidencia } from '../../services/incidencia.service';
@@ -10,6 +11,7 @@ import { IncidenciaService, Incidencia } from '../../services/incidencia.service
   templateUrl: './incidencias.component.html'
 })
 export class IncidenciasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
   incidencias: Incidencia[] = [];
   filtroEstado: 'TODAS' | 'PENDIENTES' | 'RESUELTAS' = 'PENDIENTES';
   loading = true;
@@ -56,7 +58,7 @@ export class IncidenciasComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error al resolver incidencia', err);
-        alert('Error al actualizar el estado de la incidencia.');
+        this.toast.error('Error al actualizar el estado de la incidencia.');
         this.resolviendoId = null;
       }
     });

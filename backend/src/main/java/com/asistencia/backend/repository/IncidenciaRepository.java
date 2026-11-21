@@ -10,7 +10,9 @@ import java.util.List;
 
 @Repository
 public interface IncidenciaRepository extends JpaRepository<Incidencia, Long> {
-    List<Incidencia> findAllByOrderByFechaReporteDesc();
+    List<Incidencia> findTop500ByOrderByFechaReporteDesc();
+
+    List<Incidencia> findTop5ByResueltaFalseOrderByFechaReporteDesc();
     List<Incidencia> findByResueltaFalseOrderByFechaReporteDesc();
     long countByResueltaFalse();
     boolean existsByUsuarioAndTipoAndFechaReporteBetween(Usuario usuario, String tipo, LocalDateTime desde, LocalDateTime hasta);

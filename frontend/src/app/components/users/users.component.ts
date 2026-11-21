@@ -1,8 +1,20 @@
-import { Component } from '@angular/core';
+import { Rol, Usuario } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
+
+interface FormUsuarioSistema {
+  nombres: string;
+  apellidos: string;
+  dni: string;
+  telefono: string;
+  username: string;
+  password: string;
+  roles: Rol[];
+}
 
 @Component({
   selector: 'app-users',
@@ -12,13 +24,14 @@ import { environment } from '../../../environments/environment';
   styleUrl: './users.component.css'
 })
 export class UsersComponent {
-  users: any[] = [];
-  rolesList: any[] = [];
+  private readonly toast = inject(ToastService);
+  users: Usuario[] = [];
+  rolesList: Rol[] = [];
   loading = true;
   error = '';
   
   showModal = false;
-  nuevoUsuario: any = {
+  nuevoUsuario: FormUsuarioSistema = {
     nombres: '',
     apellidos: '',
     dni: '',
@@ -40,7 +53,7 @@ export class UsersComponent {
   }
 
   fetchUsers(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=sistema`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=sistema`).subscribe({
       next: (data) => {
         this.users = data;
         this.loading = false;
@@ -53,9 +66,9 @@ export class UsersComponent {
   }
 
   fetchRoles(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
+    this.http.get<Rol[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
-        this.rolesList = data.filter((r: any) => r.nombre === 'ROLE_ADMIN' || r.nombre === 'ROLE_SUPERVISOR');
+        this.rolesList = data.filter((r) => r.nombre === 'ROLE_ADMIN' || r.nombre === 'ROLE_SUPERVISOR');
       },
       error: (err) => {
         console.error('Error cargando roles', err);
@@ -63,7 +76,7 @@ export class UsersComponent {
     });
   }
 
-  openModal(user?: any): void {
+  openModal(user?: Usuario): void {
     if (user) {
       this.isEditMode = true;
       this.editingUserId = user.id;
@@ -98,6 +111,11 @@ export class UsersComponent {
     this.showModal = true;
   }
 
+  // Cuenta bloqueada por intentos fallidos de login (se desbloquea al guardar el usuario)
+  estaBloqueado(user: { bloqueadoHasta?: string | null }): boolean {
+    return !!user.bloqueadoHasta && new Date(user.bloqueadoHasta).getTime() > Date.now();
+  }
+
   closeModal(): void {
     this.showModal = false;
   }
@@ -119,7 +137,7 @@ export class UsersComponent {
           this.fetchUsers();
         },
         error: (err) => {
-          alert(err.error || 'Error al actualizar el usuario');
+          this.toast.errorHttp(err, 'Error al actualizar el usuario');
         }
       });
     } else {
@@ -129,31 +147,31 @@ export class UsersComponent {
           this.fetchUsers();
         },
         error: (err) => {
-          alert(err.error || 'Error al guardar el usuario');
+          this.toast.errorHttp(err, 'Error al guardar el usuario');
         }
       });
     }
   }
 
-  toggleStatus(user: any): void {
+  toggleStatus(user: Usuario): void {
     this.http.put(`${environment.apiUrl}/users/${user.id}/status`, !user.activo).subscribe({
       next: () => {
         user.activo = !user.activo;
       },
       error: (err) => {
-        alert('Error al cambiar el estado');
+        this.toast.error('Error al cambiar el estado');
       }
     });
   }
 
-  deleteUser(user: any): void {
+  deleteUser(user: Usuario): void {
     if (confirm(`¿Estás seguro de que deseas eliminar al usuario ${user.username}?`)) {
       this.http.delete(`${environment.apiUrl}/users/${user.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchUsers();
         },
         error: (err) => {
-          alert('Error al eliminar el usuario');
+          this.toast.error('Error al eliminar el usuario');
         }
       });
     }

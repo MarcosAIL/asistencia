@@ -1,9 +1,30 @@
-import { Component, OnInit } from '@angular/core';
+import { Area, Categoria, Rol, Usuario } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
+
+// Formulario de alta/edición de trabajador (se envía tal cual al backend)
+interface FormTrabajador {
+  nombres: string;
+  apellidos: string;
+  dni: string;
+  telefono: string;
+  username: string;
+  password: string;
+  roles: Rol[];
+  categoria?: { id: number } | null;
+  areas?: { id: number }[];
+  diaDescanso?: string;
+  tipoContrato?: string;
+  fechaIngreso?: string | null;
+  banco?: string;
+  numeroCuenta?: string;
+  regimenPensionario?: string | null;
+}
 
 @Component({
   selector: 'app-personal',
@@ -13,15 +34,16 @@ import { AuthService } from '../../services/auth.service';
   styleUrl: './personal.component.css'
 })
 export class PersonalComponent implements OnInit {
-  users: any[] = [];
-  rolesList: any[] = [];
-  categoriasList: any[] = [];
-  areasList: any[] = [];
+  private readonly toast = inject(ToastService);
+  users: Usuario[] = [];
+  rolesList: Rol[] = [];
+  categoriasList: Categoria[] = [];
+  areasList: Area[] = [];
   loading = true;
   error = '';
   
   showModal = false;
-  nuevoUsuario: any = {
+  nuevoUsuario: FormTrabajador = {
     nombres: '',
     apellidos: '',
     dni: '',
@@ -66,7 +88,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchUsers(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => {
         this.users = data;
         this.loading = false;
@@ -79,10 +101,10 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchRoles(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
+    this.http.get<Rol[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
         // Filtrar para ocultar roles administrativos
-        this.rolesList = data.filter((r: any) => r.nombre !== 'ROLE_ADMIN' && r.nombre !== 'ROLE_SUPERVISOR');
+        this.rolesList = data.filter((r) => r.nombre !== 'ROLE_ADMIN' && r.nombre !== 'ROLE_SUPERVISOR');
       },
       error: (err) => {
         console.error('Error cargando roles', err);
@@ -91,7 +113,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchCategorias(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/categorias`).subscribe({
+    this.http.get<Categoria[]>(`${environment.apiUrl}/categorias`).subscribe({
       next: (data) => {
         this.categoriasList = data;
       },
@@ -102,7 +124,7 @@ export class PersonalComponent implements OnInit {
   }
 
   fetchAreas(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/areas`).subscribe({
+    this.http.get<Area[]>(`${environment.apiUrl}/areas`).subscribe({
       next: (data) => {
         this.areasList = data;
       },
@@ -125,7 +147,7 @@ export class PersonalComponent implements OnInit {
     return this.selectedAreaIds.includes(areaId);
   }
 
-  openModal(user?: any): void {
+  openModal(user?: Usuario): void {
     if (user) {
       this.isEditMode = true;
       this.editingUserId = user.id;
@@ -137,7 +159,7 @@ export class PersonalComponent implements OnInit {
         username: user.username,
         password: '', // Leave blank for edit
         roles: [...user.roles],
-        diaDescanso: user.diaDescanso || (user.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE') ? 'MARTES' : 'DOMINGO'),
+        diaDescanso: user.diaDescanso || (user.roles?.some((r) => r.nombre === 'ROLE_VOLANTE') ? 'MARTES' : 'DOMINGO'),
         tipoContrato: user.tipoContrato || 'PLANILLA',
         fechaIngreso: user.fechaIngreso || null,
         banco: user.banco || '',
@@ -150,7 +172,7 @@ export class PersonalComponent implements OnInit {
         this.selectedRoleId = '';
       }
       this.selectedCategoriaId = user.categoria ? user.categoria.id.toString() : '';
-      this.selectedAreaIds = user.areas ? user.areas.map((a: any) => a.id) : [];
+      this.selectedAreaIds = user.areas ? user.areas.map((a) => a.id) : [];
     } else {
       this.isEditMode = false;
       this.editingUserId = null;
@@ -174,6 +196,11 @@ export class PersonalComponent implements OnInit {
       this.selectedAreaIds = [];
     }
     this.showModal = true;
+  }
+
+  // Cuenta bloqueada por intentos fallidos de login (se desbloquea al guardar el usuario)
+  estaBloqueado(user: { bloqueadoHasta?: string | null }): boolean {
+    return !!user.bloqueadoHasta && new Date(user.bloqueadoHasta).getTime() > Date.now();
   }
 
   closeModal(): void {
@@ -210,7 +237,7 @@ export class PersonalComponent implements OnInit {
           this.fetchUsers();
         },
         error: (err) => {
-          alert(err.error || 'Error al actualizar el trabajador');
+          this.toast.errorHttp(err, 'Error al actualizar el trabajador');
         }
       });
     } else {
@@ -220,31 +247,31 @@ export class PersonalComponent implements OnInit {
           this.fetchUsers();
         },
         error: (err) => {
-          alert(err.error || 'Error al guardar el trabajador');
+          this.toast.errorHttp(err, 'Error al guardar el trabajador');
         }
       });
     }
   }
 
-  toggleStatus(user: any): void {
+  toggleStatus(user: Usuario): void {
     this.http.put(`${environment.apiUrl}/users/${user.id}/status`, !user.activo).subscribe({
       next: () => {
         user.activo = !user.activo;
       },
       error: (err) => {
-        alert('Error al cambiar el estado');
+        this.toast.error('Error al cambiar el estado');
       }
     });
   }
 
-  deleteUser(user: any): void {
+  deleteUser(user: Usuario): void {
     if (confirm(`¿Estás seguro de que deseas eliminar al trabajador ${user.nombres}?`)) {
       this.http.delete(`${environment.apiUrl}/users/${user.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchUsers();
         },
         error: (err) => {
-          alert('Error al eliminar el trabajador');
+          this.toast.error('Error al eliminar el trabajador');
         }
       });
     }

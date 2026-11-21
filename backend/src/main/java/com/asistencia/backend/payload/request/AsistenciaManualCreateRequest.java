@@ -23,6 +23,9 @@ public class AsistenciaManualCreateRequest {
     @NotBlank(message = "El motivo de justificación es mandatorio para auditoría")
     private String motivoJustificacion;
 
+    // Turno al que corresponde (obligatorio solo si ese día tiene varios turnos)
+    private Long asignacionId;
+
     private String tipoAusencia; // V, CITT, DM, LS, F (solo si el estado es JUSTIFICADO)
     private String observacion;
 }

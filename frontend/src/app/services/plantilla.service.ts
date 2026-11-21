@@ -43,15 +43,15 @@ export class PlantillaService {
     return this.http.get<PlantillaHorario>(`${this.API_URL}/${id}`);
   }
 
-  create(data: PlantillaHorarioRequest): Observable<any> {
+  create(data: PlantillaHorarioRequest): Observable<unknown> {
     return this.http.post(this.API_URL, data, { responseType: 'text' });
   }
 
-  update(id: number, data: PlantillaHorarioRequest): Observable<any> {
+  update(id: number, data: PlantillaHorarioRequest): Observable<unknown> {
     return this.http.put(`${this.API_URL}/${id}`, data, { responseType: 'text' });
   }
 
-  delete(id: number): Observable<any> {
+  delete(id: number): Observable<unknown> {
     return this.http.delete(`${this.API_URL}/${id}`, { responseType: 'text' });
   }
 }

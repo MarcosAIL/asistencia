@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -177,6 +176,9 @@ public class UserController {
             user.setBanco(updatedUsuario.getBanco());
             user.setNumeroCuenta(updatedUsuario.getNumeroCuenta());
             user.setRegimenPensionario(updatedUsuario.getRegimenPensionario());
+            // Guardar al usuario desde la pantalla de edición también lo desbloquea
+            user.setIntentosFallidos(0);
+            user.setBloqueadoHasta(null);
             
             if (updatedUsuario.getPassword() != null && !updatedUsuario.getPassword().isEmpty()) {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));

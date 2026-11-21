@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { Asistencia, Pagina, Usuario } from '../../models/dominio';
+import { hoyLocal } from '../../helpers/fechas';
 
 @Component({
   selector: 'app-dashboard-home',
@@ -16,7 +18,7 @@ export class DashboardHomeComponent implements OnInit {
   asistenciasHoy = 0;
   tardanzasHoy = 0;
   sinAreaCount = 0;
-  usuariosSinArea: any[] = [];
+  usuariosSinArea: Usuario[] = [];
 
   loading = true;
 
@@ -28,18 +30,16 @@ export class DashboardHomeComponent implements OnInit {
 
   cargarMetricas(): void {
     this.loading = true;
-    const hoyStr = new Date().toISOString().split('T')[0];
+    const hoy = hoyLocal();
 
     // 1. Total Personal
-    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
-      next: (users) => {
-        this.totalTrabajadores = users.length;
-      },
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
+      next: (users) => this.totalTrabajadores = users.length,
       error: () => {}
     });
 
     // 2. Personal Sin Área Asignada (RF05)
-    this.http.get<any[]>(`${environment.apiUrl}/users/sin-area`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users/sin-area`).subscribe({
       next: (sinArea) => {
         this.usuariosSinArea = sinArea;
         this.sinAreaCount = sinArea.length;
@@ -47,17 +47,18 @@ export class DashboardHomeComponent implements OnInit {
       error: () => {}
     });
 
-    // 3. Asistencias y Tardanzas de Hoy
-    this.http.get<any[]>(`${environment.apiUrl}/asistencias`).subscribe({
-      next: (asistencias) => {
-        const asistenciasDeHoy = asistencias.filter(a => a.fecha === hoyStr);
-        this.asistenciasHoy = asistenciasDeHoy.length;
-        this.tardanzasHoy = asistenciasDeHoy.filter(a => a.estado === 'TARDANZA').length;
+    // 3. Asistencias y tardanzas de hoy: solo se pide el total (una fila), no todo el historial
+    const base = `${environment.apiUrl}/asistencias?desde=${hoy}&hasta=${hoy}&tamano=1`;
+    this.http.get<Pagina<Asistencia>>(`${base}&estado=TARDANZA`).subscribe({
+      next: (p) => this.tardanzasHoy = p.total,
+      error: () => {}
+    });
+    this.http.get<Pagina<Asistencia>>(base).subscribe({
+      next: (p) => {
+        this.asistenciasHoy = p.total;
         this.loading = false;
       },
-      error: () => {
-        this.loading = false;
-      }
+      error: () => this.loading = false
     });
   }
 }

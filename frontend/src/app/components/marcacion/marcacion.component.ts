@@ -160,9 +160,9 @@ export class MarcacionComponent implements OnInit, OnDestroy {
           this.isScanning = false;
           this.cameraError = 'No se pudo acceder a la cámara: ' + (err.message || err);
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         this.isScanning = false;
-        this.cameraError = 'Error al inicializar cámara: ' + (err.message || err);
+        this.cameraError = 'Error al inicializar cámara: ' + (err instanceof Error ? err.message : String(err));
       }
     }, 200);
   }

@@ -36,7 +36,9 @@ import java.util.List;
  */
 public final class ExportadorReportes {
 
-    private static final String EMPRESA = "Prestige Service S.A. - Sistema de Control de Asistencia";
+    // Nombre de la empresa en todos los reportes (un solo lugar)
+    public static final String EMPRESA_NOMBRE = "Prestige Service S.A.";
+    private static final String EMPRESA = EMPRESA_NOMBRE + " - Sistema de Control de Asistencia";
     private static final DateTimeFormatter FORMATO_GENERADO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Color COLOR_ENCABEZADO = new Color(30, 41, 59);
     private static final SecureRandom ALEATORIO = new SecureRandom();
@@ -188,11 +190,13 @@ public final class ExportadorReportes {
      * (1 laboró, 2 descanso, 0 falta, V, CITT, DM, LS, F, J). Hoja PLANILLA y hoja RH.
      */
     public static byte[] excelFormatoTareo(java.time.YearMonth mes, String periodo, String lugar,
-                                           List<ReporteTareoDTO> planilla, List<ReporteTareoDTO> rh) {
+                                           List<ReporteTareoDTO> planilla, List<ReporteTareoDTO> rh,
+                                           java.util.Set<java.time.LocalDate> feriados) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             EstilosTareo e = new EstilosTareo(wb);
-            hojaTareo(wb, e, "PLANILLA", "TAREO PLANILLA - " + lugar + " - " + periodo, mes, planilla, false);
-            hojaTareo(wb, e, "RH", "TAREO RH - " + lugar + " - " + periodo, mes, rh, true);
+            String empresa = EMPRESA_NOMBRE.toUpperCase();
+            hojaTareo(wb, e, "PLANILLA", "TAREO PLANILLA - " + empresa + " - " + lugar + " - " + periodo, mes, planilla, false, feriados);
+            hojaTareo(wb, e, "RH", "TAREO RH - " + empresa + " - " + lugar + " - " + periodo, mes, rh, true, feriados);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException ex) {
@@ -201,7 +205,8 @@ public final class ExportadorReportes {
     }
 
     private static void hojaTareo(XSSFWorkbook wb, EstilosTareo e, String nombreHoja, String titulo,
-                                  java.time.YearMonth mes, List<ReporteTareoDTO> filas, boolean esRh) {
+                                  java.time.YearMonth mes, List<ReporteTareoDTO> filas, boolean esRh,
+                                  java.util.Set<java.time.LocalDate> feriados) {
         XSSFSheet hoja = wb.createSheet(nombreHoja);
         int nDias = mes.lengthOfMonth();
         // Columnas: N°, DNI, Ap. paterno, Ap. materno, Nombres, F. ingreso, Banco, Rég. pensión / N° cuenta, días..., Días lab., Obs.
@@ -232,7 +237,9 @@ public final class ExportadorReportes {
         }
         for (int d = 1; d <= nDias; d++) {
             java.time.DayOfWeek dow = mes.atDay(d).getDayOfWeek();
-            CellStyle st = dow == java.time.DayOfWeek.SUNDAY ? e.encabezadoDomingo : e.encabezado;
+            // Feriado en amarillo (como en el formato de RR. HH.), domingo en gris
+            CellStyle st = feriados.contains(mes.atDay(d)) ? e.encabezadoFeriado
+                    : dow == java.time.DayOfWeek.SUNDAY ? e.encabezadoDomingo : e.encabezado;
             celda(h1, colDia0 + d - 1, LETRAS_DIA[dow.getValue() - 1], st);
             Cell num = h2.createCell(colDia0 + d - 1);
             num.setCellValue(d);
@@ -342,7 +349,7 @@ public final class ExportadorReportes {
     }
 
     private static final class EstilosTareo {
-        final CellStyle titulo, encabezado, encabezadoDomingo, texto, centro, centroNegrita, negrita, fecha;
+        final CellStyle titulo, encabezado, encabezadoDomingo, encabezadoFeriado, texto, centro, centroNegrita, negrita, fecha;
         private final java.util.Map<String, CellStyle> codigos = new java.util.HashMap<>();
         private final XSSFWorkbook wb;
 
@@ -370,6 +377,9 @@ public final class ExportadorReportes {
             encabezadoDomingo = wb.createCellStyle();
             encabezadoDomingo.cloneStyleFrom(encabezado);
             encabezadoDomingo.setFillForegroundColor(IndexedColors.GREY_50_PERCENT.getIndex());
+            encabezadoFeriado = wb.createCellStyle();
+            encabezadoFeriado.cloneStyleFrom(encabezado);
+            encabezadoFeriado.setFillForegroundColor(IndexedColors.YELLOW.getIndex());
 
             texto = wb.createCellStyle();
             texto.setVerticalAlignment(VerticalAlignment.CENTER);

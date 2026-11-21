@@ -14,7 +14,7 @@ export const SIN_CIERRE_DE_SESION = new HttpContextToken<boolean>(() => false);
 export class AuthInterceptor implements HttpInterceptor {
   constructor(private authService: AuthService, private router: Router) {}
 
-  intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+  intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     let authReq = request;
     const token = this.authService.getUser()?.token;
     if (token != null) {

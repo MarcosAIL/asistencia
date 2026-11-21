@@ -30,6 +30,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -62,6 +63,7 @@ class MarcacionControllerTest {
     private Sede sedeA;
     private Sede sedeB;
     private Area areaLimpiezaA;
+    private AsignacionTurno asig;
 
     @BeforeEach
     void setUp() {
@@ -81,7 +83,9 @@ class MarcacionControllerTest {
         operario.getAreas().add(areaLimpiezaA);
 
         when(usuarioRepository.findByUsername("op1")).thenReturn(Optional.of(operario));
-        when(asistenciaRepository.findByUsuarioAndFecha(any(), any())).thenReturn(Optional.empty());
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(any(), any())).thenReturn(List.of());
+        when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(any())).thenReturn(Optional.empty());
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(any(), any())).thenReturn(List.of());
         when(asistenciaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -97,16 +101,28 @@ class MarcacionControllerTest {
 
     // Turno de hoy que empezó hace `minutosDesdeInicio` minutos y dura 4 horas
     private void asignarTurnoIniciadoHace(long minutosDesdeInicio) {
+        asig = turnoDeHoy(1L, minutosDesdeInicio, 4);
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now())).thenReturn(List.of(asig));
+    }
+
+    private AsignacionTurno turnoDeHoy(long id, long minutosDesdeInicio, int horas) {
         Turno turno = new Turno();
-        turno.setNombre("Turno de prueba");
+        turno.setId(id);
+        turno.setNombre("Turno " + id);
         LocalTime inicio = LocalTime.now().minusMinutes(minutosDesdeInicio).withSecond(0).withNano(0);
         turno.setHoraInicio(inicio);
-        turno.setHoraFin(inicio.plusHours(4));
-        AsignacionTurno asig = new AsignacionTurno();
-        asig.setUsuario(operario);
-        asig.setTurno(turno);
-        asig.setFecha(LocalDate.now());
-        when(asignacionRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(asig));
+        turno.setHoraFin(inicio.plusHours(horas));
+        AsignacionTurno a = new AsignacionTurno();
+        a.setId(id);
+        a.setUsuario(operario);
+        a.setTurno(turno);
+        a.setFecha(LocalDate.now());
+        return a;
+    }
+
+    // Asistencias que el trabajador ya tiene hoy (para las salidas)
+    private void asistenciasDeHoy(Asistencia... registros) {
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now())).thenReturn(List.of(registros));
     }
 
     @SuppressWarnings("unchecked")
@@ -215,7 +231,7 @@ class MarcacionControllerTest {
         areaB.setNombre("Jardines");
         areaB.setSede(sedeB);
         asignarTurnoIniciadoHace(5);
-        asignacionRepository.findByUsuarioAndFecha(operario, LocalDate.now()).get().setAreaOverride(areaB);
+        asig.setAreaOverride(areaB);
 
         assertEquals(400, marcarEntrada(qrDeSede(1L), LAT_SEDE).getStatusCode().value());
         assertEquals(200, marcarEntrada(qrDeSede(2L), LAT_SEDE).getStatusCode().value());
@@ -322,7 +338,8 @@ class MarcacionControllerTest {
         conEntrada.setUsuario(operario);
         conEntrada.setFecha(LocalDate.now());
         conEntrada.setHoraEntrada(LocalTime.now().minusMinutes(60));
-        when(asistenciaRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(conEntrada));
+        conEntrada.setAsignacion(asig);
+        asistenciasDeHoy(conEntrada);
 
         MarcacionRequest salida = new MarcacionRequest();
         salida.setTipo("SALIDA");
@@ -338,7 +355,6 @@ class MarcacionControllerTest {
 
     @Test
     void sinTurnoAsignadoSeRechaza() {
-        when(asignacionRepository.findByUsuarioAndFecha(any(), any())).thenReturn(Optional.empty());
 
         ResponseEntity<?> res = marcarEntrada(qrDeSede(1L), LAT_SEDE);
 
@@ -429,7 +445,7 @@ class MarcacionControllerTest {
         assertEquals(200, controller.registrarMarcacion(sinConexion("ENTRADA", token, hace20Min), auth).getStatusCode().value());
         ArgumentCaptor<Asistencia> captor = ArgumentCaptor.forClass(Asistencia.class);
         verify(asistenciaRepository).saveAndFlush(captor.capture());
-        when(asistenciaRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(captor.getValue()));
+        when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asig)).thenReturn(Optional.of(captor.getValue()));
 
         // El celular no recibió la respuesta y la envía otra vez
         ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", token, hace20Min), auth);
@@ -445,7 +461,8 @@ class MarcacionControllerTest {
         conEntrada.setUsuario(operario);
         conEntrada.setFecha(LocalDate.now());
         conEntrada.setHoraEntrada(LocalTime.now().minusMinutes(20));
-        when(asistenciaRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(conEntrada));
+        conEntrada.setAsignacion(asig);
+        asistenciasDeHoy(conEntrada);
         long hace30Min = System.currentTimeMillis() - 30 * 60_000;
 
         ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("SALIDA", qrDeSedeEn(1L, hace30Min), hace30Min), auth);
@@ -476,7 +493,8 @@ class MarcacionControllerTest {
         falta.setFecha(LocalDate.now());
         falta.setEstado("FALTA");
         falta.setMotivoJustificacion("Inasistencia automática registrada por el sistema al concluir el turno.");
-        when(asistenciaRepository.findByUsuarioAndFecha(operario, LocalDate.now())).thenReturn(Optional.of(falta));
+        falta.setAsignacion(asig);
+        when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asig)).thenReturn(Optional.of(falta));
         long hace20Min = System.currentTimeMillis() - 20 * 60_000;
 
         ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qrDeSedeEn(1L, hace20Min), hace20Min), auth);
@@ -485,5 +503,56 @@ class MarcacionControllerTest {
         assertEquals("TARDANZA", falta.getEstado());
         assertNull(falta.getMotivoJustificacion());
         assertEquals("SINCRONIZACION_TARDIA", tipoIncidenciaRegistrada());
+    }
+
+    // ---------- Varios turnos el mismo día (casos excepcionales) ----------
+
+    @Test
+    void conDosTurnosLaEntradaVaAlTurnoQueEstaEnCurso() {
+        AsignacionTurno manana = turnoDeHoy(1L, 6 * 60, 4);  // empezó hace 6 h y ya terminó
+        AsignacionTurno tarde = turnoDeHoy(2L, 5, 4);        // empezó hace 5 min
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now()))
+                .thenReturn(List.of(manana, tarde));
+        Asistencia mananaCerrada = new Asistencia();
+        mananaCerrada.setHoraEntrada(LocalTime.now().minusHours(6));
+        mananaCerrada.setHoraSalida(LocalTime.now().minusHours(2));
+        when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(manana)).thenReturn(Optional.of(mananaCerrada));
+
+        ResponseEntity<?> res = marcarEntrada(qrDeSede(1L), LAT_SEDE);
+
+        assertEquals(200, res.getStatusCode().value());
+        ArgumentCaptor<Asistencia> captor = ArgumentCaptor.forClass(Asistencia.class);
+        verify(asistenciaRepository).saveAndFlush(captor.capture());
+        assertSame(tarde, captor.getValue().getAsignacion());
+        assertEquals("TARDANZA", captor.getValue().getEstado());
+    }
+
+    @Test
+    void conDosTurnosLaSalidaCierraElTurnoAbierto() {
+        AsignacionTurno manana = turnoDeHoy(1L, 6 * 60, 4);
+        AsignacionTurno tarde = turnoDeHoy(2L, 60, 4);
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now()))
+                .thenReturn(List.of(manana, tarde));
+        Asistencia mananaCerrada = new Asistencia();
+        mananaCerrada.setAsignacion(manana);
+        mananaCerrada.setFecha(LocalDate.now());
+        mananaCerrada.setHoraEntrada(LocalTime.now().minusHours(6));
+        mananaCerrada.setHoraSalida(LocalTime.now().minusHours(2));
+        Asistencia tardeAbierta = new Asistencia();
+        tardeAbierta.setAsignacion(tarde);
+        tardeAbierta.setFecha(LocalDate.now());
+        tardeAbierta.setHoraEntrada(LocalTime.now().minusMinutes(60));
+        asistenciasDeHoy(mananaCerrada, tardeAbierta);
+
+        MarcacionRequest salida = new MarcacionRequest();
+        salida.setTipo("SALIDA");
+        salida.setQrToken(qrDeSede(1L));
+        salida.setLatitud(LAT_SEDE);
+        salida.setLongitud(LON_SEDE);
+        ResponseEntity<?> res = controller.registrarMarcacion(salida, auth);
+
+        assertEquals(200, res.getStatusCode().value());
+        assertNotNull(tardeAbierta.getHoraSalida());
+        assertEquals(LocalTime.now().minusHours(2).getHour(), mananaCerrada.getHoraSalida().getHour());
     }
 }

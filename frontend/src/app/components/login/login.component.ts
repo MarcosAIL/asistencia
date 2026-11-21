@@ -13,7 +13,7 @@ import { MarcacionesPendientesService } from '../../services/marcaciones-pendien
   styleUrl: './login.component.css'
 })
 export class LoginComponent {
-  form: any = {
+  form: { username: string; password: string } = {
     username: '',
     password: ''
   };

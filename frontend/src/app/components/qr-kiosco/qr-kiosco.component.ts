@@ -1,3 +1,4 @@
+import { Sede } from '../../models/dominio';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +22,9 @@ interface ConfigKiosco {
   desfaseMs: number; // hora del servidor - hora de este equipo, medida la última vez que hubo internet
 }
 
+// Capacitor inyecta este objeto cuando la app corre dentro del APK
+type VentanaCapacitor = Window & { Capacitor?: { isNativePlatform?: () => boolean } };
+
 @Component({
   selector: 'app-qr-kiosco',
   standalone: true,
@@ -30,7 +34,7 @@ interface ConfigKiosco {
 export class QrKioscoComponent implements OnInit, OnDestroy {
   @ViewChild('pantalla') pantalla!: ElementRef<HTMLDivElement>;
 
-  sedes: any[] = [];
+  sedes: Sede[] = [];
   selectedSedeId: number | null = null;
   config: ConfigKiosco | null = null;
   puedeConfigurar = false;
@@ -43,12 +47,12 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
   error = '';
   cargando = false;
   // Dirección del sitio (en el APK la app vive en el celular: se toma la del servidor)
-  readonly urlKiosco = `${(window as any).Capacitor?.isNativePlatform?.()
+  readonly urlKiosco = `${(window as VentanaCapacitor).Capacitor?.isNativePlatform?.()
     ? new URL(environment.apiUrl).origin
     : window.location.origin}/kiosco`;
 
-  private timerSegundos: any;
-  private timerReloj: any;
+  private timerSegundos?: ReturnType<typeof setInterval>;
+  private timerReloj?: ReturnType<typeof setInterval>;
 
   constructor(
     private http: HttpClient,
@@ -78,7 +82,7 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
     this.timerReloj = setInterval(() => this.sincronizarReloj(), MINUTOS_SINCRONIZAR_RELOJ * 60_000);
 
     if (!this.puedeConfigurar) return;
-    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
+    this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
         // Kiosco de la versión anterior (sin clave guardada): se activa solo con la sede que tenía
@@ -223,7 +227,7 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
   private detener(): void {
     if (this.timerSegundos) {
       clearInterval(this.timerSegundos);
-      this.timerSegundos = null;
+      this.timerSegundos = undefined;
     }
   }
 

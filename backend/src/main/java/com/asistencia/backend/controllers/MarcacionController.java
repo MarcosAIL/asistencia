@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/marcacion")
 public class MarcacionController {
@@ -207,72 +206,29 @@ public class MarcacionController {
         LocalDate hoy = ahoraDT.toLocalDate();
         LocalTime ahora = ahoraDT.toLocalTime();
 
-        // 1. Identificar Asignación de Turno y fecha de asistencia (con soporte nocturno RF12)
-        AsignacionTurno asignacion = null;
-        Turno turno = null;
-        Asistencia asistencia = null;
-        LocalDate fechaAsistencia = hoy;
-
+        // 1. Identificar el turno de la marcación (puede haber varios turnos el mismo día, y un
+        // turno nocturno de ayer que sigue en curso: RF12)
+        AsignacionTurno asignacion;
+        Asistencia asistencia;
         if (tipo.equals("ENTRADA")) {
-            // RF12: entrada pasada la medianoche para un turno nocturno que comenzó ayer (llegada tarde)
-            AsignacionTurno asigHoy = asignacionRepository.findByUsuarioAndFecha(usuario, hoy).orElse(null);
-            boolean turnoDeHoyEnVentana = asigHoy != null
-                    && !ahoraDT.isBefore(inicioTurno(hoy, asigHoy.getTurno()).minusMinutes(30));
-            if (!turnoDeHoyEnVentana) {
-                LocalDate ayer = hoy.minusDays(1);
-                Optional<AsignacionTurno> asigAyerOpt = asignacionRepository.findByUsuarioAndFecha(usuario, ayer);
-                if (asigAyerOpt.isPresent() && esNocturno(asigAyerOpt.get().getTurno())
-                        && ahoraDT.isBefore(finTurno(ayer, asigAyerOpt.get().getTurno()))) {
-                    Optional<Asistencia> asistAyerOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, ayer);
-                    if (asistAyerOpt.isEmpty() || asistAyerOpt.get().getHoraEntrada() == null) {
-                        asignacion = asigAyerOpt.get();
-                        turno = asignacion.getTurno();
-                        fechaAsistencia = ayer;
-                        asistencia = asistAyerOpt.orElse(null);
-                    }
-                }
+            asignacion = turnoParaEntrada(usuario, ahoraDT);
+            asistencia = asignacion == null ? null : asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asignacion).orElse(null);
+        } else {
+            asistencia = asistenciaParaSalida(usuario, ahoraDT);
+            asignacion = asistencia != null ? turnoDeAsistencia(usuario, asistencia) : null;
+            if (asignacion == null) {
+                List<AsignacionTurno> deHoy = asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(usuario, hoy);
+                asignacion = deHoy.isEmpty() ? null : deHoy.get(0);
             }
         }
-
-        if (tipo.equals("SALIDA")) {
-            // Verificar si tiene entrada abierta hoy
-            Optional<Asistencia> asistHoyOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, hoy);
-            if (asistHoyOpt.isPresent() && asistHoyOpt.get().getHoraEntrada() != null && asistHoyOpt.get().getHoraSalida() == null) {
-                asistencia = asistHoyOpt.get();
-                fechaAsistencia = hoy;
-                asignacion = asignacionRepository.findByUsuarioAndFecha(usuario, hoy).orElse(null);
-                if (asignacion != null) turno = asignacion.getTurno();
-            } else {
-                // RF12: Verificar si ayer tuvo turno nocturno con salida pendiente al amanecer
-                LocalDate ayer = hoy.minusDays(1);
-                Optional<AsignacionTurno> asigAyerOpt = asignacionRepository.findByUsuarioAndFecha(usuario, ayer);
-                if (asigAyerOpt.isPresent()) {
-                    Turno tAyer = asigAyerOpt.get().getTurno();
-                    if (esNocturno(tAyer)) {
-                        Optional<Asistencia> asistAyerOpt = asistenciaRepository.findByUsuarioAndFecha(usuario, ayer);
-                        if (asistAyerOpt.isPresent() && asistAyerOpt.get().getHoraEntrada() != null && asistAyerOpt.get().getHoraSalida() == null) {
-                            asistencia = asistAyerOpt.get();
-                            fechaAsistencia = ayer;
-                            asignacion = asigAyerOpt.get();
-                            turno = tAyer;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Si es ENTRADA o turno regular de hoy:
         if (asignacion == null) {
-            Optional<AsignacionTurno> asignacionOpt = asignacionRepository.findByUsuarioAndFecha(usuario, hoy);
-            if (asignacionOpt.isEmpty()) {
-                registrarIncidencia(usuario, "SIN_TURNO", "Intento de marcación sin turno asignado para el día.");
-                return ResponseEntity.badRequest().body(sinConexion
-                        ? "No tenías un turno asignado el día de esta marcación (" + ahoraDT.format(FORMATO_HORA) + ")."
-                        : "No tienes un turno asignado para hoy.");
-            }
-            asignacion = asignacionOpt.get();
-            turno = asignacion.getTurno();
+            registrarIncidencia(usuario, "SIN_TURNO", "Intento de marcación sin turno asignado para el día.");
+            return ResponseEntity.badRequest().body(sinConexion
+                    ? "No tenías un turno asignado el día de esta marcación (" + ahoraDT.format(FORMATO_HORA) + ")."
+                    : "No tienes un turno asignado para hoy.");
         }
+        Turno turno = asignacion.getTurno();
+        LocalDate fechaAsistencia = asignacion.getFecha();
 
         // 2. Un mismo trabajador no puede usar dos veces el mismo QR.
         // Sin conexión no aplica: el celular puede reenviar la misma marcación si perdió la respuesta,
@@ -360,9 +316,10 @@ public class MarcacionController {
 
         // 6. Registrar o actualizar Asistencia
         if (asistencia == null) {
-            asistencia = asistenciaRepository.findByUsuarioAndFecha(usuario, fechaAsistencia).orElse(new Asistencia());
+            asistencia = new Asistencia();
             asistencia.setUsuario(usuario);
             asistencia.setFecha(fechaAsistencia);
+            asistencia.setAsignacion(asignacion);
         }
 
         boolean reemplazaFaltaAutomatica = false;
@@ -415,7 +372,7 @@ public class MarcacionController {
         try {
             asistenciaRepository.saveAndFlush(asistencia);
         } catch (DataIntegrityViolationException e) {
-            // Doble envío simultáneo: la restricción única (usuario, fecha) evita la asistencia duplicada
+            // Doble envío simultáneo: la restricción única por turno (asignacion_id) evita la asistencia duplicada
             return ResponseEntity.badRequest().body("Tu marcación ya fue registrada. Actualiza la pantalla para verla.");
         }
         // Solo una marcación exitosa consume el QR; un intento rechazado (ej. sin GPS) permite reintentar con el mismo código
@@ -439,6 +396,66 @@ public class MarcacionController {
             return ResponseEntity.ok(registrada + ". Saliste antes del fin de tu turno: tu supervisor revisará la incidencia.");
         }
         return ResponseEntity.ok(registrada + " exitosamente.");
+    }
+
+    /**
+     * Turno para una ENTRADA: el primero (de ayer o de hoy) cuya ventana está abierta (desde 30 min antes del
+     * inicio hasta el fin) y que aún no tiene entrada. Si no hay ninguno, se devuelve el turno que explica el
+     * rechazo: uno ya marcado y en curso ("ya tienes entrada"), el próximo de hoy ("muy temprano") o el último
+     * de hoy ("tu turno ya finalizó"). Null si no tiene turnos.
+     */
+    private AsignacionTurno turnoParaEntrada(Usuario usuario, LocalDateTime ahoraDT) {
+        LocalDate hoy = ahoraDT.toLocalDate();
+        List<AsignacionTurno> deAyer = asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(usuario, hoy.minusDays(1));
+        List<AsignacionTurno> deHoy = asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(usuario, hoy);
+        List<AsignacionTurno> candidatos = new ArrayList<>(deAyer);
+        candidatos.addAll(deHoy);
+
+        AsignacionTurno marcadoEnCurso = null;
+        for (AsignacionTurno c : candidatos) {
+            boolean enVentana = !ahoraDT.isBefore(inicioTurno(c.getFecha(), c.getTurno()).minusMinutes(30))
+                    && !ahoraDT.isAfter(finTurno(c.getFecha(), c.getTurno()));
+            if (!enVentana) continue;
+            boolean conEntrada = asistenciaRepository.findFirstByAsignacionOrderByIdAsc(c)
+                    .map(a -> a.getHoraEntrada() != null).orElse(false);
+            if (!conEntrada) return c;
+            marcadoEnCurso = c;
+        }
+        if (marcadoEnCurso != null) return marcadoEnCurso;
+        for (AsignacionTurno c : deHoy) {
+            if (ahoraDT.isBefore(inicioTurno(c.getFecha(), c.getTurno()).minusMinutes(30))) return c;
+        }
+        return deHoy.isEmpty() ? null : deHoy.get(deHoy.size() - 1);
+    }
+
+    /**
+     * Asistencia que se cierra con una SALIDA: la entrada abierta más reciente de hoy o, al amanecer, la de un
+     * turno nocturno de ayer. Si no hay ninguna abierta, la última ya cerrada de hoy (para responder
+     * "ya registraste tu salida"). Null si hoy no marcó nada.
+     */
+    private Asistencia asistenciaParaSalida(Usuario usuario, LocalDateTime ahoraDT) {
+        LocalDate hoy = ahoraDT.toLocalDate();
+        List<Asistencia> deHoy = asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(usuario, hoy);
+        for (int k = deHoy.size() - 1; k >= 0; k--) {
+            Asistencia a = deHoy.get(k);
+            if (a.getHoraEntrada() != null && a.getHoraSalida() == null) return a;
+        }
+        for (Asistencia a : asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(usuario, hoy.minusDays(1))) {
+            if (a.getHoraEntrada() == null || a.getHoraSalida() != null) continue;
+            AsignacionTurno t = turnoDeAsistencia(usuario, a);
+            if (t != null && esNocturno(t.getTurno())) return a;
+        }
+        for (int k = deHoy.size() - 1; k >= 0; k--) {
+            if (deHoy.get(k).getHoraEntrada() != null) return deHoy.get(k);
+        }
+        return null;
+    }
+
+    // Turno de una asistencia; las anteriores a los turnos múltiples no lo guardan y se usa el del día
+    private AsignacionTurno turnoDeAsistencia(Usuario usuario, Asistencia a) {
+        if (a.getAsignacion() != null) return a.getAsignacion();
+        List<AsignacionTurno> delDia = asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(usuario, a.getFecha());
+        return delDia.isEmpty() ? null : delDia.get(0);
     }
 
     // Incidencias propias de una marcación enviada después de hacerse sin internet

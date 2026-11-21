@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface Area {
-  id?: number;
+  id: number;
   nombre: string;
   sede: {
     id: number;
@@ -36,15 +36,15 @@ export class AreaService {
     return this.http.get<Area>(`${this.API_URL}/${id}`);
   }
 
-  createArea(area: AreaRequest): Observable<any> {
+  createArea(area: AreaRequest): Observable<string> {
     return this.http.post(this.API_URL, area, { responseType: 'text' });
   }
 
-  updateArea(id: number, area: AreaRequest): Observable<any> {
+  updateArea(id: number, area: AreaRequest): Observable<string> {
     return this.http.put(`${this.API_URL}/${id}`, area, { responseType: 'text' });
   }
 
-  deleteArea(id: number): Observable<any> {
+  deleteArea(id: number): Observable<unknown> {
     return this.http.delete(`${this.API_URL}/${id}`, { responseType: 'text' });
   }
 }

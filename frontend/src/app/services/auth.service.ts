@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { JwtResponse } from '../models/usuario.model';
+import { UsuarioSesion } from '../models/dominio';
 import { environment } from '../../environments/environment';
 
 const AUTH_API = `${environment.apiUrl}/auth/`;
@@ -13,7 +14,7 @@ const httpOptions = {
 // El operario marca desde su propio celular, a veces sin señal: su sesión se guarda en el celular
 // (localStorage) para que la app abra sin internet aunque la haya cerrado. Administradores y
 // supervisores usan PCs compartidas: su sesión termina al cerrar el navegador (sessionStorage).
-function esRolOperativo(user: any): boolean {
+function esRolOperativo(user: UsuarioSesion | null): boolean {
   const roles: string[] = Array.isArray(user?.roles) ? user.roles : [];
   return !roles.includes('ROLE_ADMIN') && !roles.includes('ROLE_SUPERVISOR');
 }
@@ -53,13 +54,13 @@ export class AuthService {
     quitar(() => window.localStorage);
   }
 
-  public saveUser(user: any): void {
+  public saveUser(user: UsuarioSesion): void {
     this.logout();
     const almacen = esRolOperativo(user) ? window.localStorage : window.sessionStorage;
     almacen.setItem(USER_KEY, JSON.stringify(user));
   }
 
-  public getUser(): any {
+  public getUser(): UsuarioSesion | null {
     const user = leer(() => window.sessionStorage) ?? leer(() => window.localStorage);
     if (user) {
       return JSON.parse(user);

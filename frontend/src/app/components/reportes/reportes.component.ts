@@ -1,11 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ReporteService, FormatoExportacion } from '../../services/reporte.service';
 import { AreaService, Area } from '../../services/area.service';
+import { FeriadoService } from '../../services/feriado.service';
 import { environment } from '../../../environments/environment';
+import { Feriado, ReporteDiario, ReporteTareo, Sede, Usuario } from '../../models/dominio';
+import { hoyLocal } from '../../helpers/fechas';
 
 @Component({
   selector: 'app-reportes',
@@ -14,10 +18,13 @@ import { environment } from '../../../environments/environment';
   templateUrl: './reportes.component.html'
 })
 export class ReportesComponent implements OnInit {
+  private readonly toast = inject(ToastService);
+  private readonly feriadoService = inject(FeriadoService);
+  readonly empresa = environment.empresa;
   vista: 'mensual' | 'diario' = 'mensual';
   // Dos formatos del tareo mensual: resumen de horas o la grilla por días que usa RR. HH.
   formatoMensual: 'resumen' | 'formato' = 'resumen';
-  diasMes: { dia: number; letra: string; domingo: boolean }[] = [];
+  diasMes: { dia: number; letra: string; domingo: boolean; feriado: string | null }[] = [];
   guardandoObs: { [usuarioId: number]: 'guardando' | 'ok' | 'error' } = {};
 
   leyenda = [
@@ -31,9 +38,15 @@ export class ReportesComponent implements OnInit {
     { codigo: 'F', nombre: 'Feriado gozado' },
     { codigo: 'J', nombre: 'Justificado (otro)' }
   ];
-  reporte: any[] = [];
-  reporteDiario: any[] = [];
-  fechaDiaria: string = this.hoyLocal();
+  reporte: ReporteTareo[] = [];
+  reporteDiario: ReporteDiario[] = [];
+  fechaDiaria: string = hoyLocal();
+
+  // Calendario de feriados del año seleccionado
+  feriados: Feriado[] = [];
+  showFeriados = false;
+  nuevoFeriado = { fecha: '', descripcion: '' };
+  guardandoFeriado = false;
   loading = false;
   exportando = false;
   
@@ -46,9 +59,9 @@ export class ReportesComponent implements OnInit {
   selectedAreaId: number | null = null;
   selectedUsuarioId: number | null = null;
 
-  sedes: any[] = [];
+  sedes: Sede[] = [];
   areas: Area[] = [];
-  usuarios: any[] = [];
+  usuarios: Usuario[] = [];
   
   years: number[] = [this.selectedYear - 1, this.selectedYear, this.selectedYear + 1];
   months = [
@@ -72,26 +85,20 @@ export class ReportesComponent implements OnInit {
     private http: HttpClient
   ) {}
 
-  // Fecha local (no UTC) en formato yyyy-MM-dd para el input date
-  private hoyLocal(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   ngOnInit(): void {
     this.cargarFiltros();
     this.generarReporte();
   }
 
   cargarFiltros(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
+    this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => this.sedes = data,
       error: (e) => console.error('Error cargando sedes', e)
     });
 
     this.cargarAreas();
 
-    this.http.get<any[]>(`${environment.apiUrl}/users`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users`).subscribe({
       next: (data) => this.usuarios = data.filter(u => !u.eliminado),
       error: (e) => console.error('Error cargando usuarios', e)
     });
@@ -122,6 +129,7 @@ export class ReportesComponent implements OnInit {
     const uId = this.selectedUsuarioId ? Number(this.selectedUsuarioId) : null;
 
     this.calcularDiasMes();
+    this.cargarFeriados();
     this.reporteService.getTareoMensual(this.selectedYear, this.selectedMonth, sId, aId, uId).subscribe({
       next: (data) => {
         this.reporte = data;
@@ -142,7 +150,7 @@ export class ReportesComponent implements OnInit {
     const total = new Date(y, m, 0).getDate();
     this.diasMes = Array.from({ length: total }, (_, i) => {
       const dow = new Date(y, m - 1, i + 1).getDay();
-      return { dia: i + 1, letra: letras[dow], domingo: dow === 0 };
+      return { dia: i + 1, letra: letras[dow], domingo: dow === 0, feriado: null };
     });
   }
 
@@ -162,7 +170,7 @@ export class ReportesComponent implements OnInit {
   }
 
   // Guarda la observación mensual al salir del campo (solo si cambió)
-  guardarObservacion(r: any): void {
+  guardarObservacion(r: ReporteTareo): void {
     const texto = (r.observacion || '').trim();
     if (texto === (r._obsGuardada || '')) return;
     this.guardandoObs[r.usuarioId] = 'guardando';
@@ -175,6 +183,87 @@ export class ReportesComponent implements OnInit {
       },
       error: () => this.guardandoObs[r.usuarioId] = 'error'
     });
+  }
+
+  // --- FERIADOS ---
+  cargarFeriados(): void {
+    this.feriadoService.delAnio(Number(this.selectedYear)).subscribe({
+      next: (lista) => {
+        this.feriados = lista;
+        this.marcarFeriadosEnElMes();
+      },
+      error: () => this.feriados = []
+    });
+  }
+
+  private marcarFeriadosEnElMes(): void {
+    const mes = String(this.selectedMonth).padStart(2, '0');
+    for (const d of this.diasMes) {
+      const fecha = `${this.selectedYear}-${mes}-${String(d.dia).padStart(2, '0')}`;
+      d.feriado = this.feriados.find(f => f.fecha === fecha)?.descripcion ?? null;
+    }
+  }
+
+  abrirFeriados(): void {
+    this.nuevoFeriado = { fecha: '', descripcion: '' };
+    this.showFeriados = true;
+  }
+
+  agregarFeriado(): void {
+    const { fecha, descripcion } = this.nuevoFeriado;
+    if (!fecha || !descripcion.trim()) {
+      this.toast.aviso('Indica la fecha y el motivo del feriado.');
+      return;
+    }
+    this.guardandoFeriado = true;
+    this.feriadoService.crear(fecha, descripcion.trim()).subscribe({
+      next: () => {
+        this.guardandoFeriado = false;
+        this.toast.exito('Feriado agregado.');
+        this.nuevoFeriado = { fecha: '', descripcion: '' };
+        this.alCambiarFeriados(fecha);
+      },
+      error: (e) => {
+        this.guardandoFeriado = false;
+        this.toast.errorHttp(e, 'No se pudo agregar el feriado.');
+      }
+    });
+  }
+
+  cargarFeriadosNacionales(): void {
+    this.guardandoFeriado = true;
+    this.feriadoService.cargarNacionales(Number(this.selectedYear)).subscribe({
+      next: (msg) => {
+        this.guardandoFeriado = false;
+        this.toast.exito(msg);
+        this.alCambiarFeriados();
+      },
+      error: (e) => {
+        this.guardandoFeriado = false;
+        this.toast.errorHttp(e, 'No se pudieron cargar los feriados nacionales.');
+      }
+    });
+  }
+
+  eliminarFeriado(f: Feriado): void {
+    if (!confirm(`¿Quitar el feriado del ${f.fecha} (${f.descripcion})?`)) return;
+    this.feriadoService.eliminar(f.id).subscribe({
+      next: () => {
+        this.toast.exito('Feriado quitado.');
+        this.alCambiarFeriados(f.fecha);
+      },
+      error: (e) => this.toast.errorHttp(e, 'No se pudo quitar el feriado.')
+    });
+  }
+
+  // Los feriados cambian el tareo (F en lugar de falta): se recalcula si afecta al mes en pantalla
+  private alCambiarFeriados(fecha?: string): void {
+    const mes = `${this.selectedYear}-${String(this.selectedMonth).padStart(2, '0')}`;
+    if (!fecha || fecha.startsWith(mes)) {
+      this.generarReporte();
+    } else {
+      this.cargarFeriados();
+    }
   }
 
   exportarFormatoTareo(): void {
@@ -255,7 +344,7 @@ export class ReportesComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error al exportar reporte', err);
-        alert('No se pudo descargar el reporte.');
+        this.toast.error('No se pudo descargar el reporte.');
         this.exportando = false;
       }
     });

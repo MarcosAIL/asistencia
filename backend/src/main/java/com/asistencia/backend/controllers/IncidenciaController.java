@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/incidencias")
 public class IncidenciaController {
@@ -24,7 +23,7 @@ public class IncidenciaController {
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public List<Incidencia> getAllIncidencias() {
-        return incidenciaRepository.findAllByOrderByFechaReporteDesc();
+        return incidenciaRepository.findTop500ByOrderByFechaReporteDesc();
     }
 
     @GetMapping("/pendientes")
@@ -37,10 +36,7 @@ public class IncidenciaController {
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<Map<String, Object>> getResumen() {
         long totalPendientes = incidenciaRepository.countByResueltaFalse();
-        List<Incidencia> ultimasPendientes = incidenciaRepository.findByResueltaFalseOrderByFechaReporteDesc();
-        if (ultimasPendientes.size() > 5) {
-            ultimasPendientes = ultimasPendientes.subList(0, 5);
-        }
+        List<Incidencia> ultimasPendientes = incidenciaRepository.findTop5ByResueltaFalseOrderByFechaReporteDesc();
 
         Map<String, Object> response = new HashMap<>();
         response.put("totalPendientes", totalPendientes);

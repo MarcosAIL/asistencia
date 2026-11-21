@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Privilegio } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +14,8 @@ import { environment } from '../../../environments/environment';
   styleUrl: './permisos.component.css'
 })
 export class PermisosComponent implements OnInit {
-  permisos: any[] = [];
+  private readonly toast = inject(ToastService);
+  permisos: Privilegio[] = [];
   loading = true;
   error = '';
 
@@ -31,7 +34,7 @@ export class PermisosComponent implements OnInit {
 
   fetchPermisos(): void {
     this.loading = true;
-    this.http.get<any[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
+    this.http.get<Privilegio[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
       next: (data) => {
         this.permisos = data;
         this.loading = false;
@@ -61,7 +64,7 @@ export class PermisosComponent implements OnInit {
         this.fetchPermisos();
       },
       error: (err) => {
-        alert(err.error || 'Error al guardar el permiso');
+        this.toast.errorHttp(err, 'Error al guardar el permiso');
       }
     });
   }

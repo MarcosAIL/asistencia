@@ -1,11 +1,33 @@
-import { Component, OnInit } from '@angular/core';
+import { Area, AsignacionTurno, Sede, Turno, Usuario } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { AsignacionTurnoService } from '../../services/asignacion-turno.service';
 import { TurnoService } from '../../services/turno.service';
-import { PlantillaService, PlantillaHorario } from '../../services/plantilla.service';
+import { PlantillaService, PlantillaHorario, PlantillaHorarioRequest } from '../../services/plantilla.service';
+import { AsignacionRequest } from '../../services/asignacion-turno.service';
+import { hoyLocal, haceDias } from '../../helpers/fechas';
 import { environment } from '../../../environments/environment';
+
+interface FormMasiva {
+  areaId: number | null;
+  plantillaId: number | null;
+  turnoId: number | null;
+  fechaInicio: string;
+  fechaFin: string;
+  omitirDiasDescanso: boolean;
+  justificacion: string;
+}
+
+interface FormPlantilla {
+  nombre: string;
+  descripcion: string;
+  turnoId: number | null;
+  diasLaborables: string;
+  diaDescanso: string;
+}
 
 @Component({
   selector: 'app-asignacion-turnos',
@@ -15,20 +37,23 @@ import { environment } from '../../../environments/environment';
   styleUrls: ['./asignacion-turnos.component.css']
 })
 export class AsignacionTurnosComponent implements OnInit {
+  private readonly toast = inject(ToastService);
   activeTab: 'asignaciones' | 'volantes' | 'masiva' | 'plantillas' = 'asignaciones';
 
-  asignaciones: any[] = [];
-  asignacionesVolantes: any[] = [];
-  usuarios: any[] = [];
-  volantes: any[] = [];
-  turnos: any[] = [];
-  sedes: any[] = [];
-  areas: any[] = [];
+  asignaciones: AsignacionTurno[] = [];
+  asignacionesVolantes: AsignacionTurno[] = [];
+  usuarios: Usuario[] = [];
+  volantes: Usuario[] = [];
+  turnos: Turno[] = [];
+  sedes: Sede[] = [];
+  areas: Area[] = [];
   plantillas: PlantillaHorario[] = [];
 
   loading = true;
   message = '';
   errorMessage = '';
+  // El servidor pide justificación porque el trabajador ya tiene otro turno ese día
+  requiereTurnoAdicional = false;
 
   // Filtros
   filtroFecha: string = '';
@@ -37,10 +62,10 @@ export class AsignacionTurnosComponent implements OnInit {
   // Formulario Asignación Individual (Crear / Editar)
   isEditMode = false;
   editingId: number | null = null;
-  form: any = {
+  form: AsignacionRequest = {
     usuarioId: null,
     turnoId: null,
-    fecha: new Date().toISOString().split('T')[0],
+    fecha: hoyLocal(),
     sedeOverrideId: null,
     areaOverrideId: null,
     justificacion: ''
@@ -49,21 +74,21 @@ export class AsignacionTurnosComponent implements OnInit {
   diaDescansoTrabajador = '';
 
   // Formulario Planificación Masiva por Área (RF07)
-  masivaForm: any = {
+  masivaForm: FormMasiva = {
     areaId: null,
     plantillaId: null,
     turnoId: null,
-    fechaInicio: new Date().toISOString().split('T')[0],
-    fechaFin: new Date(new Date().setDate(new Date().getDate() + 30)).toISOString().split('T')[0],
+    fechaInicio: hoyLocal(),
+    fechaFin: haceDias(-30),
     omitirDiasDescanso: true,
     justificacion: ''
   };
-  trabajadoresEnAreaSeleccionada: any[] = [];
+  trabajadoresEnAreaSeleccionada: Usuario[] = [];
 
   // Formulario Plantillas de Horarios (RF08)
   showPlantillaModal = false;
   editingPlantillaId: number | null = null;
-  plantillaForm: any = {
+  plantillaForm: FormPlantilla = {
     nombre: '',
     descripcion: '',
     turnoId: null,
@@ -106,8 +131,8 @@ export class AsignacionTurnosComponent implements OnInit {
     this.asignacionService.getAll().subscribe({
       next: (data) => {
         this.asignaciones = data;
-        this.asignacionesVolantes = data.filter((a: any) => 
-          a.usuario?.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE')
+        this.asignacionesVolantes = data.filter((a) => 
+          a.usuario?.roles?.some((r) => r.nombre === 'ROLE_VOLANTE')
         );
         this.loading = false;
       },
@@ -119,11 +144,11 @@ export class AsignacionTurnosComponent implements OnInit {
   }
 
   retrieveUsuarios(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => {
         this.usuarios = data;
-        this.volantes = data.filter((u: any) => 
-          u.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE')
+        this.volantes = data.filter((u) => 
+          u.roles?.some((r) => r.nombre === 'ROLE_VOLANTE')
         );
         if (this.usuarios.length > 0 && !this.form.usuarioId) {
           this.form.usuarioId = this.usuarios[0].id;
@@ -150,14 +175,14 @@ export class AsignacionTurnosComponent implements OnInit {
   }
 
   retrieveSedes(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
+    this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => this.sedes = data,
       error: (e) => console.error(e)
     });
   }
 
   retrieveAreas(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/areas`).subscribe({
+    this.http.get<Area[]>(`${environment.apiUrl}/areas`).subscribe({
       next: (data) => {
         this.areas = data;
         if (this.areas.length > 0 && !this.masivaForm.areaId) {
@@ -198,7 +223,7 @@ export class AsignacionTurnosComponent implements OnInit {
     const user = this.usuarios.find(u => u.id === Number(this.form.usuarioId));
     if (!user) return;
 
-    const esVolante = user.roles?.some((r: any) => r.nombre === 'ROLE_VOLANTE');
+    const esVolante = user.roles?.some((r) => r.nombre === 'ROLE_VOLANTE');
     const descansoConfigurado = user.diaDescanso || (esVolante ? 'MARTES' : null);
 
     if (descansoConfigurado) {
@@ -239,7 +264,7 @@ export class AsignacionTurnosComponent implements OnInit {
           this.retrieveAsignaciones();
         },
         error: (e) => {
-          this.errorMessage = e.error || 'Error al actualizar asignación';
+          this.mostrarErrorAsignacion(e.error, 'Error al actualizar asignación');
         }
       });
     } else {
@@ -250,13 +275,23 @@ export class AsignacionTurnosComponent implements OnInit {
           this.retrieveAsignaciones();
         },
         error: (e) => {
-          this.errorMessage = e.error || 'Error al crear asignación';
+          this.mostrarErrorAsignacion(e.error, 'Error al crear asignación');
         }
       });
     }
   }
 
-  editAsignacion(asig: any): void {
+  private mostrarErrorAsignacion(error: unknown, porDefecto: string): void {
+    const texto = typeof error === 'string' ? error : porDefecto;
+    if (texto.startsWith('TURNO_ADICIONAL:')) {
+      this.requiereTurnoAdicional = true;
+      this.errorMessage = texto.replace('TURNO_ADICIONAL:', 'Turno adicional:');
+      return;
+    }
+    this.errorMessage = texto;
+  }
+
+  editAsignacion(asig: AsignacionTurno): void {
     this.isEditMode = true;
     this.editingId = asig.id;
     this.form = {
@@ -288,10 +323,11 @@ export class AsignacionTurnosComponent implements OnInit {
   resetForm(): void {
     this.isEditMode = false;
     this.editingId = null;
+    this.requiereTurnoAdicional = false;
     this.form = {
       usuarioId: this.usuarios[0]?.id || null,
       turnoId: this.turnos[0]?.id || null,
-      fecha: new Date().toISOString().split('T')[0],
+      fecha: hoyLocal(),
       sedeOverrideId: null,
       areaOverrideId: null,
       justificacion: ''
@@ -303,7 +339,7 @@ export class AsignacionTurnosComponent implements OnInit {
   onAreaMasivaChange(): void {
     if (!this.masivaForm.areaId) return;
     this.trabajadoresEnAreaSeleccionada = this.usuarios.filter(u => 
-      u.areas?.some((a: any) => a.id === Number(this.masivaForm.areaId))
+      u.areas?.some((a) => a.id === Number(this.masivaForm.areaId))
     );
   }
 
@@ -320,7 +356,7 @@ export class AsignacionTurnosComponent implements OnInit {
   }
 
   aplicarPlantillaAMasiva(plantilla: PlantillaHorario): void {
-    this.masivaForm.plantillaId = plantilla.id;
+    this.masivaForm.plantillaId = plantilla.id ?? null;
     this.masivaForm.turnoId = plantilla.turno.id;
     this.masivaForm.omitirDiasDescanso = true;
   }
@@ -330,12 +366,12 @@ export class AsignacionTurnosComponent implements OnInit {
     this.errorMessage = '';
 
     if (!this.masivaForm.areaId || !this.masivaForm.turnoId) {
-      alert('Debe seleccionar área y turno.');
+      this.toast.aviso('Debe seleccionar área y turno.');
       return;
     }
 
     if (this.trabajadoresEnAreaSeleccionada.length === 0) {
-      alert('El área seleccionada no tiene trabajadores asignados.');
+      this.toast.aviso('El área seleccionada no tiene trabajadores asignados.');
       return;
     }
 
@@ -381,25 +417,26 @@ export class AsignacionTurnosComponent implements OnInit {
 
   savePlantilla(): void {
     if (!this.plantillaForm.nombre || !this.plantillaForm.turnoId) {
-      alert('Complete los campos obligatorios.');
+      this.toast.aviso('Complete los campos obligatorios.');
       return;
     }
+    const datos: PlantillaHorarioRequest = { ...this.plantillaForm, turnoId: this.plantillaForm.turnoId };
 
     if (this.editingPlantillaId) {
-      this.plantillaService.update(this.editingPlantillaId, this.plantillaForm).subscribe({
+      this.plantillaService.update(this.editingPlantillaId, datos).subscribe({
         next: () => {
           this.closePlantillaModal();
           this.retrievePlantillas();
         },
-        error: (e) => alert('Error al actualizar plantilla: ' + (e.error || e.message))
+        error: (e) => this.toast.errorHttp(e, 'Error al actualizar la plantilla.')
       });
     } else {
-      this.plantillaService.create(this.plantillaForm).subscribe({
+      this.plantillaService.create(datos).subscribe({
         next: () => {
           this.closePlantillaModal();
           this.retrievePlantillas();
         },
-        error: (e) => alert('Error al crear plantilla: ' + (e.error || e.message))
+        error: (e) => this.toast.errorHttp(e, 'Error al crear la plantilla.')
       });
     }
   }
@@ -409,12 +446,17 @@ export class AsignacionTurnosComponent implements OnInit {
     if (confirm(`¿Desactivar la plantilla "${p.nombre}"?`)) {
       this.plantillaService.delete(p.id).subscribe({
         next: () => this.retrievePlantillas(),
-        error: () => alert('Error al desactivar plantilla')
+        error: () => this.toast.error('Error al desactivar la plantilla.')
       });
     }
   }
 
-  get asignacionesFiltradas(): any[] {
+  // Puesto del trabajador sin el prefijo ROLE_ (o el texto por defecto si no tiene)
+  rolDe(u: Usuario, porDefecto: string): string {
+    return u.roles.length > 0 ? u.roles[0].nombre.replace('ROLE_', '') : porDefecto;
+  }
+
+  get asignacionesFiltradas(): AsignacionTurno[] {
     return this.asignaciones.filter(a => {
       const cumpleFecha = !this.filtroFecha || a.fecha === this.filtroFecha;
       const cumpleUsuario = !this.filtroUsuarioId || a.usuario?.id === Number(this.filtroUsuarioId);

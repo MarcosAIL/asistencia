@@ -7,7 +7,8 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "asignaciones_turnos",
-       uniqueConstraints = @UniqueConstraint(name = "uk_asignacion_usuario_fecha", columnNames = {"usuario_id", "fecha"}))
+       // Puede haber varios turnos el mismo día (casos excepcionales), pero no el mismo turno dos veces
+       uniqueConstraints = @UniqueConstraint(name = "uk_asignacion_usuario_fecha_turno", columnNames = {"usuario_id", "fecha", "turno_id"}))
 @Data
 @NoArgsConstructor
 public class AsignacionTurno {

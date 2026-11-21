@@ -1,27 +1,31 @@
 package com.asistencia.backend.repository;
 
 import com.asistencia.backend.models.AsignacionTurno;
+import com.asistencia.backend.models.Usuario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import com.asistencia.backend.models.Usuario;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface AsignacionTurnoRepository extends JpaRepository<AsignacionTurno, Long> {
     List<AsignacionTurno> findByUsuario(Usuario usuario);
-    // Un trabajador tiene como máximo un turno por día. Se usa findFirst para que un duplicado
-    // heredado de versiones anteriores no provoque un error 500 en la marcación.
-    Optional<AsignacionTurno> findFirstByUsuarioAndFechaOrderByIdAsc(Usuario usuario, LocalDate fecha);
 
-    default Optional<AsignacionTurno> findByUsuarioAndFecha(Usuario usuario, LocalDate fecha) {
-        return findFirstByUsuarioAndFechaOrderByIdAsc(usuario, fecha);
-    }
+    // Normalmente un turno por día; en casos excepcionales puede haber más (ordenados por hora de inicio)
+    List<AsignacionTurno> findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(Usuario usuario, LocalDate fecha);
 
     boolean existsByUsuarioAndFecha(Usuario usuario, LocalDate fecha);
-    boolean existsByUsuarioAndFechaAndIdNot(Usuario usuario, LocalDate fecha, Long id);
+
     List<AsignacionTurno> findByFecha(LocalDate fecha);
+
     List<AsignacionTurno> findByUsuarioAndFechaBetween(Usuario usuario, LocalDate start, LocalDate end);
+
+    // Todas las asignaciones de un periodo en una sola consulta (tareo)
+    List<AsignacionTurno> findByFechaBetween(LocalDate desde, LocalDate hasta);
+
+    // Solo las asignaciones del personal volante (la base de datos filtra, no Java)
+    @Query("SELECT DISTINCT a FROM AsignacionTurno a JOIN a.usuario u JOIN u.roles r WHERE UPPER(r.nombre) = 'ROLE_VOLANTE'")
+    List<AsignacionTurno> findDeVolantes();
 }

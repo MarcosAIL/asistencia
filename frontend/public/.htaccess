@@ -1,0 +1,28 @@
+# Apache (cPanel): sirve la app Angular y reenvía /api al backend Spring Boot (127.0.0.1:8080)
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # /api -> backend Spring Boot (requiere mod_proxy y mod_proxy_http, incluidos en EasyApache 4)
+  RewriteRule ^api/(.*)$ http://127.0.0.1:8080/api/$1 [P,L]
+
+  # Rutas de Angular (recarga de página en /dashboard/..., /marcacion, /kiosco)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ /index.html [L]
+</IfModule>
+
+# Lo que venga de afuera nunca se toma como IP real: Apache agrega la del cliente al reenviar
+<IfModule mod_headers.c>
+  RequestHeader set X-Forwarded-Proto "https"
+
+  # La app instalable debe revisar siempre si hay versión nueva
+  <FilesMatch "^(index\.html|ngsw\.json|ngsw-worker\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>

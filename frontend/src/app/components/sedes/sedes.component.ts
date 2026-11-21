@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Sede } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +14,8 @@ import { environment } from '../../../environments/environment';
   styleUrl: './sedes.component.css'
 })
 export class SedesComponent {
-  sedes: any[] = [];
+  private readonly toast = inject(ToastService);
+  sedes: Sede[] = [];
   loading = true;
   error = '';
   
@@ -50,7 +53,7 @@ export class SedesComponent {
   }
 
   fetchSedes(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
+    this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
         this.loading = false;
@@ -69,15 +72,15 @@ export class SedesComponent {
           this.nuevaSede.latitud = Number(pos.coords.latitude.toFixed(6));
           this.nuevaSede.longitud = Number(pos.coords.longitude.toFixed(6));
         },
-        (err) => alert('No se pudo obtener la ubicación GPS: ' + err.message),
+        (err) => this.toast.error('No se pudo obtener la ubicación GPS: ' + err.message),
         { enableHighAccuracy: true }
       );
     } else {
-      alert('La geolocalización no es soportada por este navegador.');
+      this.toast.aviso('La geolocalización no es soportada por este navegador.');
     }
   }
 
-  openModal(sede?: any): void {
+  openModal(sede?: Sede): void {
     if (sede) {
       this.isEditMode = true;
       this.editingSedeId = sede.id;
@@ -120,7 +123,7 @@ export class SedesComponent {
           this.fetchSedes();
         },
         error: (err) => {
-          alert('Error al actualizar la sede');
+          this.toast.error('Error al actualizar la sede');
         }
       });
     } else {
@@ -130,20 +133,20 @@ export class SedesComponent {
           this.fetchSedes();
         },
         error: (err) => {
-          alert('Error al guardar la sede');
+          this.toast.error('Error al guardar la sede');
         }
       });
     }
   }
 
-  deleteSede(sede: any): void {
+  deleteSede(sede: Sede): void {
     if (confirm(`¿Estás seguro de que deseas eliminar la sede ${sede.nombre}?`)) {
       this.http.delete(`${environment.apiUrl}/sedes/${sede.id}`, { responseType: 'text' }).subscribe({
         next: () => {
           this.fetchSedes();
         },
         error: (err) => {
-          alert('Error al eliminar la sede');
+          this.toast.error('Error al eliminar la sede');
         }
       });
     }

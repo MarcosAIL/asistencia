@@ -68,6 +68,13 @@ public class Usuario {
     @Column(length = 40)
     private String regimenPensionario; // ONP, INTEGRA, PRIMA, PROFUTURO, HABITAT
 
+    // Bloqueo de login tras varios intentos fallidos seguidos (se reinicia al entrar bien o al editar el usuario)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private Integer intentosFallidos = 0;
+
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private java.time.LocalDateTime bloqueadoHasta;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "usuario_roles",
             joinColumns = @JoinColumn(name = "usuario_id"),

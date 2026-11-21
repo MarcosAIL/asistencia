@@ -80,7 +80,7 @@
             <select name="usuarioId" [(ngModel)]="form.usuarioId" (change)="onUsuarioChange()" required
                     class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
               <option *ngFor="let u of usuarios" [ngValue]="u.id">
-                {{ u.nombres }} {{ u.apellidos }} ({{ u.roles[0]?.nombre.replace('ROLE_', '') || 'Operario' }})
+                {{ u.nombres }} {{ u.apellidos }} ({{ rolDe(u, 'Operario') }})
               </option>
             </select>
           </div>
@@ -118,7 +118,7 @@
             <select name="areaOverrideId" [(ngModel)]="form.areaOverrideId"
                     class="block w-full border border-gray-300 rounded-lg p-2 text-sm bg-white">
               <option [ngValue]="null">-- Área Predeterminada --</option>
-              <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.nombre }} ({{ a.sede?.nombre }})</option>
+              <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.nombre }} ({{ a.sede.nombre }})</option>
             </select>
           </div>
         </div>
@@ -138,6 +138,18 @@
                    placeholder="Ej: Cobertura por descanso médico de titular en Emergencias..."
                    class="block w-full border border-amber-400 rounded-lg p-2 text-sm focus:ring-amber-500 focus:border-amber-500 bg-white">
           </div>
+        </div>
+
+        <!-- Turno adicional el mismo día (caso excepcional): el servidor pide justificación -->
+        <div *ngIf="requiereTurnoAdicional && !esDiaDescansoDetectado" class="p-4 bg-amber-50 rounded-xl border border-amber-300 space-y-2">
+          <div class="text-amber-800 font-bold text-sm">Turno adicional el mismo día</div>
+          <p class="text-xs text-amber-700">
+            El trabajador ya tiene otro turno en esta fecha. Puedes asignarle uno más en casos excepcionales,
+            siempre que los horarios no se crucen. Explica el motivo.
+          </p>
+          <input type="text" name="justificacionAdicional" [(ngModel)]="form.justificacion" required
+                 placeholder="Ej: Cubre el turno noche por ausencia del titular"
+                 class="block w-full border border-amber-400 rounded-lg p-2 text-sm focus:ring-amber-500 focus:border-amber-500 bg-white">
         </div>
 
         <div class="flex justify-end gap-3 pt-3 border-t border-gray-100">
@@ -186,17 +198,17 @@
             <tr *ngFor="let a of asignacionesFiltradas" class="hover:bg-gray-50 transition-colors">
               <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-gray-900">{{ a.fecha }}</td>
               <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
-                {{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}
+                {{ a.usuario.nombres }} {{ a.usuario.apellidos }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span class="px-2 py-0.5 rounded-full text-xs font-semibold"
-                      [ngClass]="a.usuario?.roles[0]?.nombre === 'ROLE_VOLANTE' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'">
-                  {{ a.usuario?.roles[0]?.nombre.replace('ROLE_', '') || 'OPERARIO' }}
+                      [ngClass]="rolDe(a.usuario, '') === 'VOLANTE' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'">
+                  {{ rolDe(a.usuario, 'OPERARIO') }}
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                <div class="font-medium">{{ a.turno?.nombre }}</div>
-                <div class="text-xs text-gray-500 font-mono">{{ a.turno?.horaInicio }} - {{ a.turno?.horaFin }}</div>
+                <div class="font-medium">{{ a.turno.nombre }}</div>
+                <div class="text-xs text-gray-500 font-mono">{{ a.turno.horaInicio }} - {{ a.turno.horaFin }}</div>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">
                 <div>{{ a.sedeOverride?.nombre || 'Sede base' }}</div>
@@ -288,8 +300,8 @@
           <tbody class="divide-y divide-gray-200 bg-white">
             <tr *ngFor="let a of asignacionesVolantes">
               <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium">{{ a.fecha }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold">{{ a.usuario?.nombres }} {{ a.usuario?.apellidos }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm">{{ a.turno?.nombre }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold">{{ a.usuario.nombres }} {{ a.usuario.apellidos }}</td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm">{{ a.turno.nombre }}</td>
               <td class="px-6 py-4 whitespace-nowrap text-xs font-semibold text-blue-700">{{ a.sedeOverride?.nombre || 'Sede predeterminada' }}</td>
               <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-600">{{ a.areaOverride?.nombre || 'Área predeterminada' }}</td>
               <td class="px-6 py-4 text-xs text-amber-700">
@@ -334,7 +346,7 @@
             <select name="areaId" [(ngModel)]="masivaForm.areaId" (change)="onAreaMasivaChange()" required
                     class="block w-full border border-gray-300 rounded-lg p-2.5 text-sm bg-white focus:ring-emerald-500 focus:border-emerald-500">
               <option *ngFor="let a of areas" [ngValue]="a.id">
-                {{ a.nombre }} - {{ a.sede?.nombre }} ({{ a.sede?.ciudad }})
+                {{ a.nombre }} - {{ a.sede.nombre }} ({{ a.sede.ciudad }})
               </option>
             </select>
             <p class="text-xs text-emerald-700 mt-1 font-semibold">

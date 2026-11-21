@@ -2,5 +2,6 @@
 export const environment = {
   production: true,
   apiUrl: '/api',
+  empresa: 'Prestige Service S.A.',
   serviceWorker: true
 };

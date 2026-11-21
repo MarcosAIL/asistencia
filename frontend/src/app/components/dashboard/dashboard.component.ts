@@ -1,3 +1,4 @@
+import { UsuarioSesion } from '../../models/dominio';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
@@ -12,11 +13,11 @@ import { IncidenciaService, Incidencia } from '../../services/incidencia.service
   styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit, OnDestroy {
-  currentUser: any;
+  currentUser: UsuarioSesion | null = null;
   totalAlertas: number = 0;
   alertasRecientes: Incidencia[] = [];
   mostrarDropdownAlertas: boolean = false;
-  private timerAlertas: any;
+  private timerAlertas?: ReturnType<typeof setInterval>;
 
   constructor(
     private authService: AuthService,

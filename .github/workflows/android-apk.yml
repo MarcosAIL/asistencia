@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: 'Dirección del backend, ej. https://asistencia.midominio.com/api (vacío = variable API_URL del repositorio)'
+        description: 'Dirección del backend, vacío = https://asistencia.siggppt.com/api'
         required: false
 
 permissions:
@@ -42,10 +42,10 @@ jobs:
         env:
           API_URL: ${{ inputs.api_url || vars.API_URL }}
         run: |
-          if [ -z "$API_URL" ]; then
-            echo "::warning title=Falta API_URL::El APK usa la dirección de ejemplo https://asistencia.midominio.com/api y no podrá iniciar sesión. Configura la variable API_URL del repositorio con la dirección HTTPS del VPS."
-          else
-            sed -i "s#https://asistencia.midominio.com/api#${API_URL}#" src/environments/environment.android.ts
+          # Por defecto el APK apunta a https://asistencia.siggppt.com/api (environment.android.ts).
+          # Solo si se indica otra dirección (variable API_URL o campo del botón Run workflow) se reemplaza.
+          if [ -n "$API_URL" ]; then
+            sed -i "s#https://asistencia.siggppt.com/api#${API_URL}#" src/environments/environment.android.ts
           fi
           grep apiUrl src/environments/environment.android.ts
 

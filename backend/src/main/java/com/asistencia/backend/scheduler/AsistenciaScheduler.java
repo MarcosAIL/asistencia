@@ -29,6 +29,9 @@ public class AsistenciaScheduler {
     @Autowired
     private IncidenciaRepository incidenciaRepository;
 
+    @Autowired
+    private com.asistencia.backend.services.FeriadoService feriadoService;
+
     // Se ejecuta cada 30 minutos (RF15, RF16)
     // Revisa los turnos de ayer y de hoy usando fecha y hora completas, para que los turnos
     // que cruzan la medianoche (ej. 19:00 a 07:00 o 23:00 a 07:00) se evalúen correctamente.
@@ -54,7 +57,8 @@ public class AsistenciaScheduler {
         LocalDateTime inicio = LocalDateTime.of(fecha, turno.getHoraInicio());
         LocalDateTime fin = inicio.plusMinutes(turno.duracionMinutos()); // soporta cruce de medianoche y turnos de 24 h
 
-        Optional<Asistencia> asistenciaOpt = asistenciaRepository.findByUsuarioAndFecha(asignacion.getUsuario(), fecha);
+        // Asistencia de este turno, o el registro de día completo (vacaciones, licencias...)
+        Optional<Asistencia> asistenciaOpt = asistenciaRepository.asistenciaDeTurno(asignacion);
         // Día justificado de antemano (vacaciones, descanso médico, licencia...): no es falta ni genera alertas
         if (asistenciaOpt.isPresent() && "JUSTIFICADO".equalsIgnoreCase(asistenciaOpt.get().getEstado())
                 && asistenciaOpt.get().getHoraEntrada() == null) {
@@ -74,6 +78,11 @@ public class AsistenciaScheduler {
                     "El empleado registró entrada pero no marcó salida tras finalizar su turno.");
         }
 
+        // Feriado: quien no viene lo goza (sale "F" en el tareo); no se registra falta ni alerta de inasistencia
+        if (sinEntrada && feriadoService.esFeriado(fecha)) {
+            return;
+        }
+
         // RF15: Al concluir el turno (+30 min), si nunca marcó, registrar físicamente la FALTA
         if (asistenciaOpt.isEmpty() && ahora.isAfter(fin.plusMinutes(30))) {
             registrarFaltaFisica(asignacion, inicio, fin, fecha,
@@ -85,6 +94,7 @@ public class AsistenciaScheduler {
         Asistencia falta = new Asistencia();
         falta.setUsuario(asignacion.getUsuario());
         falta.setFecha(fecha);
+        falta.setAsignacion(asignacion);
         falta.setEstado("FALTA");
         falta.setMotivoJustificacion(motivo);
         asistenciaRepository.save(falta);

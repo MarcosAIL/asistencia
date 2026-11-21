@@ -111,7 +111,7 @@
           </div>
           <div class="ml-3 text-sm">
             <label [for]="'permiso_' + permiso.id" class="font-medium text-gray-700 cursor-pointer">{{ permiso.nombre }}</label>
-            <p class="text-gray-500 text-xs">Otorga acceso a {{ permiso.nombre.toLowerCase().replace('_', ' ') }}</p>
+            <p class="text-gray-500 text-xs">Otorga acceso a {{ (permiso.nombre ?? '').toLowerCase().replace('_', ' ') }}</p>
           </div>
         </div>
       </div>

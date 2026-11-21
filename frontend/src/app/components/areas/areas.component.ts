@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Sede } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -12,8 +14,9 @@ import { environment } from '../../../environments/environment';
   templateUrl: './areas.component.html'
 })
 export class AreasComponent implements OnInit {
+  private readonly toast = inject(ToastService);
   areas: Area[] = [];
-  sedes: any[] = [];
+  sedes: Sede[] = [];
   filtroSedeId: number | null = null;
   loading = true;
   error = '';
@@ -38,7 +41,7 @@ export class AreasComponent implements OnInit {
   }
 
   cargarSedes(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/sedes`).subscribe({
+    this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => {
         this.sedes = data;
       },
@@ -91,7 +94,7 @@ export class AreasComponent implements OnInit {
 
   saveArea(): void {
     if (!this.nuevaArea.nombre.trim() || !this.nuevaArea.sedeId) {
-      alert('Por favor complete el nombre y seleccione una sede.');
+      this.toast.aviso('Por favor complete el nombre y seleccione una sede.');
       return;
     }
 
@@ -102,7 +105,7 @@ export class AreasComponent implements OnInit {
           this.cargarAreas();
         },
         error: (err) => {
-          alert('Error al actualizar el área: ' + (err.error || 'Error desconocido'));
+          this.toast.errorHttp(err, 'Error al actualizar el área.');
         }
       });
     } else {
@@ -112,7 +115,7 @@ export class AreasComponent implements OnInit {
           this.cargarAreas();
         },
         error: (err) => {
-          alert('Error al crear el área: ' + (err.error || 'Error desconocido'));
+          this.toast.errorHttp(err, 'Error al crear el área.');
         }
       });
     }
@@ -126,7 +129,7 @@ export class AreasComponent implements OnInit {
           this.cargarAreas();
         },
         error: () => {
-          alert('Error al eliminar el área. Podría tener personal o turnos asignados.');
+          this.toast.error('Error al eliminar el área. Podría tener personal o turnos asignados.');
         }
       });
     }

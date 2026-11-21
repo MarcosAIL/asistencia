@@ -1,9 +1,17 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { AsistenciaService } from '../../services/asistencia.service';
+import { AsistenciaService, AusenciaRequest, CorreccionRequest, NuevaAsistenciaRequest } from '../../services/asistencia.service';
+import { AsignacionTurnoService } from '../../services/asignacion-turno.service';
+import { ToastService, mensajeDeError } from '../../services/toast.service';
 import { environment } from '../../../environments/environment';
+import {
+  AsignacionTurno, Asistencia, AuditoriaAcceso, AuditoriaAsistencia, EstadoAsistencia, TipoAusencia, Usuario
+} from '../../models/dominio';
+import { haceDias, hoyLocal } from '../../helpers/fechas';
+
+type Pestana = 'asistencias' | 'auditoria' | 'accesos';
 
 @Component({
   selector: 'app-asistencias-manuales',
@@ -11,49 +19,52 @@ import { environment } from '../../../environments/environment';
   imports: [CommonModule, FormsModule],
   templateUrl: './asistencias-manuales.component.html'
 })
-export class AsistenciasManualesComponent implements OnInit {
-  activeTab: 'asistencias' | 'auditoria' | 'accesos' = 'asistencias';
+export class AsistenciasManualesComponent implements OnInit, OnDestroy {
+  private readonly toast = inject(ToastService);
+  private readonly asistenciaService = inject(AsistenciaService);
+  private readonly asignacionService = inject(AsignacionTurnoService);
+  private readonly http = inject(HttpClient);
 
-  asistencias: any[] = [];
-  auditorias: any[] = [];
-  auditoriasAccesos: any[] = [];
-  trabajadores: any[] = [];
-  
+  activeTab: Pestana = 'asistencias';
+
+  asistencias: Asistencia[] = [];
+  auditorias: AuditoriaAsistencia[] = [];
+  auditoriasAccesos: AuditoriaAcceso[] = [];
+  trabajadores: Usuario[] = [];
+
   loading = true;
   loadingAuditoria = false;
   loadingAccesos = false;
 
-  // Filtros
+  // Filtros y paginación: los resuelve el servidor (por defecto, los últimos 30 días)
   filtroTexto = '';
   filtroEstado = '';
+  filtroDesde = haceDias(30);
+  filtroHasta = hoyLocal();
+  pagina = 0;
+  readonly tamanoPagina = 25;
+  total = 0;
+  totalPaginas = 0;
+  private esperaTexto?: ReturnType<typeof setTimeout>;
 
   // Modal Corrección (Actualización)
   showModal = false;
-  selectedAsistencia: any = null;
-  form: any = {
-    horaEntrada: '',
-    horaSalida: '',
-    estado: 'PUNTUAL',
-    motivoCambio: ''
-  };
+  selectedAsistencia: Asistencia | null = null;
+  form: CorreccionRequest = this.formCorreccionVacio();
 
   // Modal Nueva Asistencia Manual (RF17)
   showCreateModal = false;
-  createForm: any = {
-    usuarioId: null,
-    fecha: new Date().toISOString().split('T')[0],
-    horaEntrada: '07:00:00',
-    horaSalida: '15:00:00',
-    estado: 'PUNTUAL',
-    motivoJustificacion: ''
-  };
+  createForm: NuevaAsistenciaRequest = this.formNuevaVacio();
+  // Turnos del trabajador en la fecha elegida (si hay varios, el supervisor elige a cuál corresponde)
+  turnosDelDia: AsignacionTurno[] = [];
 
   // Registro de ausencias por rango (vacaciones, descanso médico, licencias...)
   showAusenciaModal = false;
   guardandoAusencia = false;
-  ausenciaForm: any = {};
+  ausenciaForm: AusenciaRequest = this.formAusenciaVacio();
 
-  tiposAusencia = [
+  readonly estados: EstadoAsistencia[] = ['PUNTUAL', 'TARDANZA', 'FALTA', 'JUSTIFICADO'];
+  readonly tiposAusencia: { codigo: TipoAusencia; nombre: string }[] = [
     { codigo: 'V', nombre: 'Vacaciones' },
     { codigo: 'DM', nombre: 'Descanso médico' },
     { codigo: 'CITT', nombre: 'Certificado de incapacidad temporal' },
@@ -71,35 +82,62 @@ export class AsistenciasManualesComponent implements OnInit {
   message = '';
   isError = false;
 
-  constructor(
-    private asistenciaService: AsistenciaService,
-    private http: HttpClient
-  ) {}
-
   ngOnInit(): void {
     this.retrieveAsistencias();
     this.retrieveTrabajadores();
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.esperaTexto);
+  }
+
+  // --- LISTADO PAGINADO ---
   retrieveAsistencias(): void {
     this.loading = true;
-    this.asistenciaService.getAll().subscribe({
-      next: (data) => {
-        this.asistencias = data;
+    this.asistenciaService.buscar({
+      desde: this.filtroDesde, hasta: this.filtroHasta, estado: this.filtroEstado,
+      texto: this.filtroTexto, pagina: this.pagina, tamano: this.tamanoPagina
+    }).subscribe({
+      next: (p) => {
+        this.asistencias = p.contenido;
+        this.total = p.total;
+        this.totalPaginas = p.totalPaginas;
         this.loading = false;
       },
       error: (e) => {
-        console.error(e);
         this.loading = false;
+        this.toast.errorHttp(e, 'No se pudieron cargar las asistencias.');
       }
     });
   }
 
+  /** Un filtro cambió: se vuelve a la primera página. */
+  filtrar(): void {
+    this.pagina = 0;
+    this.retrieveAsistencias();
+  }
+
+  // El buscador espera a que se deje de escribir para no consultar en cada tecla
+  filtrarTexto(): void {
+    clearTimeout(this.esperaTexto);
+    this.esperaTexto = setTimeout(() => this.filtrar(), 400);
+  }
+
+  irAPagina(p: number): void {
+    if (p < 0 || p >= this.totalPaginas || p === this.pagina) return;
+    this.pagina = p;
+    this.retrieveAsistencias();
+  }
+
+  get rangoMostrado(): string {
+    if (this.total === 0) return '0';
+    const desde = this.pagina * this.tamanoPagina + 1;
+    return `${desde}–${Math.min(desde + this.tamanoPagina - 1, this.total)}`;
+  }
+
   retrieveTrabajadores(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
-      next: (data) => {
-        this.trabajadores = data;
-      },
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
+      next: (data) => this.trabajadores = data,
       error: (e) => console.error(e)
     });
   }
@@ -120,7 +158,7 @@ export class AsistenciasManualesComponent implements OnInit {
 
   retrieveAuditoriasAccesos(): void {
     this.loadingAccesos = true;
-    this.http.get<any[]>(`${environment.apiUrl}/auth/auditoria-accesos`).subscribe({
+    this.http.get<AuditoriaAcceso[]>(`${environment.apiUrl}/auth/auditoria-accesos`).subscribe({
       next: (data) => {
         this.auditoriasAccesos = data;
         this.loadingAccesos = false;
@@ -132,7 +170,7 @@ export class AsistenciasManualesComponent implements OnInit {
     });
   }
 
-  switchTab(tab: 'asistencias' | 'auditoria' | 'accesos'): void {
+  switchTab(tab: Pestana): void {
     this.activeTab = tab;
     if (tab === 'auditoria') {
       this.retrieveAuditoria();
@@ -142,7 +180,7 @@ export class AsistenciasManualesComponent implements OnInit {
   }
 
   // --- MODAL CORRECCIÓN ---
-  openModal(asistencia: any): void {
+  openModal(asistencia: Asistencia): void {
     this.selectedAsistencia = asistencia;
     this.form = {
       horaEntrada: asistencia.horaEntrada || '',
@@ -164,7 +202,8 @@ export class AsistenciasManualesComponent implements OnInit {
   }
 
   saveModificacion(): void {
-    if (!this.form.motivoCambio || this.form.motivoCambio.trim() === '') {
+    if (!this.selectedAsistencia) return;
+    if (!this.form.motivoCambio.trim()) {
       this.isError = true;
       this.message = 'Debe ingresar un motivo de justificación (auditoría obligatoria).';
       return;
@@ -185,43 +224,59 @@ export class AsistenciasManualesComponent implements OnInit {
       error: (err) => {
         this.guardando = false;
         this.isError = true;
-        this.message = err.error || 'Error al modificar la asistencia.';
+        this.message = mensajeDeError(err, 'Error al modificar la asistencia.');
       }
     });
   }
 
   // --- MODAL NUEVA ASISTENCIA MANUAL (RF17) ---
   openCreateModal(): void {
-    this.createForm = {
-      usuarioId: this.trabajadores[0]?.id || null,
-      fecha: new Date().toISOString().split('T')[0],
-      horaEntrada: '07:00:00',
-      horaSalida: '15:00:00',
-      estado: 'PUNTUAL',
-      tipoAusencia: null,
-      observacion: '',
-      motivoJustificacion: ''
-    };
+    this.createForm = this.formNuevaVacio();
+    this.createForm.usuarioId = this.trabajadores[0]?.id ?? null;
     this.message = '';
     this.isError = false;
     this.quitarArchivo();
     this.showCreateModal = true;
+    this.cargarTurnosDelDia();
   }
 
   closeCreateModal(): void {
     this.showCreateModal = false;
   }
 
+  /** Turnos del trabajador en la fecha del formulario (para elegir a cuál corresponde el registro). */
+  cargarTurnosDelDia(): void {
+    this.turnosDelDia = [];
+    this.createForm.asignacionId = null;
+    const { usuarioId, fecha } = this.createForm;
+    if (!usuarioId || !fecha) return;
+    this.asignacionService.getByUsuario(usuarioId).subscribe({
+      next: (asignaciones) => {
+        this.turnosDelDia = asignaciones.filter(a => a.fecha === fecha)
+          .sort((x, y) => x.turno.horaInicio.localeCompare(y.turno.horaInicio));
+        if (this.turnosDelDia.length === 1) {
+          this.createForm.asignacionId = this.turnosDelDia[0].id;
+        }
+      },
+      error: () => this.turnosDelDia = []
+    });
+  }
+
   saveNuevaAsistencia(): void {
     if (!this.createForm.usuarioId) {
-      alert('Debe seleccionar un trabajador.');
+      this.toast.aviso('Debe seleccionar un trabajador.');
       return;
     }
     if (!this.createForm.fecha) {
-      alert('Debe indicar la fecha.');
+      this.toast.aviso('Debe indicar la fecha.');
       return;
     }
-    if (!this.createForm.motivoJustificacion || this.createForm.motivoJustificacion.trim() === '') {
+    if (this.turnosDelDia.length > 1 && !this.createForm.asignacionId) {
+      this.isError = true;
+      this.message = 'Ese día el trabajador tiene varios turnos: elija a cuál corresponde este registro.';
+      return;
+    }
+    if (!this.createForm.motivoJustificacion.trim()) {
       this.isError = true;
       this.message = 'El motivo de justificación es mandatorio para registro manual.';
       return;
@@ -238,7 +293,7 @@ export class AsistenciasManualesComponent implements OnInit {
       error: (err) => {
         this.guardando = false;
         this.isError = true;
-        this.message = err.error || 'Error al registrar la asistencia manual.';
+        this.message = mensajeDeError(err, 'Error al registrar la asistencia manual.');
       }
     });
   }
@@ -285,32 +340,33 @@ export class AsistenciasManualesComponent implements OnInit {
   private adjuntarSustento(id: number, mensaje: string, alTerminar: () => void): void {
     if (!this.archivoSustento || !id) {
       this.guardando = false;
-      alert(mensaje);
+      this.toast.exito(mensaje);
       alTerminar();
       return;
     }
     this.asistenciaService.subirSustento(id, this.archivoSustento).subscribe({
       next: () => {
         this.guardando = false;
-        alert(mensaje + '\nSustento PDF adjuntado.');
+        this.toast.exito(mensaje + '\nSustento PDF adjuntado.');
         alTerminar();
       },
       error: (err) => {
         this.guardando = false;
-        alert(mensaje + '\nPero el PDF no se pudo subir: ' + (err.error || 'error desconocido') + '. Puedes adjuntarlo con "Corregir".');
+        this.toast.aviso(mensaje + '\nPero el PDF no se pudo subir: ' + mensajeDeError(err, 'error desconocido')
+          + '. Puedes adjuntarlo con "Corregir".');
         alTerminar();
       }
     });
   }
 
-  verSustento(asistencia: any): void {
+  verSustento(asistencia: Asistencia): void {
     this.asistenciaService.descargarSustento(asistencia.id).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         window.open(url, '_blank');
         setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       },
-      error: () => alert('No se pudo abrir el sustento.')
+      error: () => this.toast.error('No se pudo abrir el sustento.')
     });
   }
 
@@ -320,15 +376,7 @@ export class AsistenciasManualesComponent implements OnInit {
 
   // --- MODAL AUSENCIA POR RANGO ---
   openAusenciaModal(): void {
-    const hoy = new Date().toISOString().split('T')[0];
-    this.ausenciaForm = {
-      usuarioId: null,
-      tipoAusencia: 'V',
-      desde: hoy,
-      hasta: hoy,
-      motivo: '',
-      observacion: ''
-    };
+    this.ausenciaForm = this.formAusenciaVacio();
     this.message = '';
     this.isError = false;
     this.showAusenciaModal = true;
@@ -348,25 +396,32 @@ export class AsistenciasManualesComponent implements OnInit {
     this.asistenciaService.registrarAusencia(this.ausenciaForm).subscribe({
       next: (res) => {
         this.guardandoAusencia = false;
-        alert(res);
+        this.toast.exito(res);
         this.closeAusenciaModal();
         this.retrieveAsistencias();
       },
       error: (err) => {
         this.guardandoAusencia = false;
         this.isError = true;
-        this.message = err.error || 'Error al registrar la ausencia.';
+        this.message = mensajeDeError(err, 'Error al registrar la ausencia.');
       }
     });
   }
 
-  get asistenciasFiltradas(): any[] {
-    return this.asistencias.filter(a => {
-      const cumpleEstado = !this.filtroEstado || a.estado === this.filtroEstado;
-      const texto = this.filtroTexto.toLowerCase();
-      const nombreCompleto = `${a.usuario?.nombres || ''} ${a.usuario?.apellidos || ''} ${a.usuario?.dni || ''}`.toLowerCase();
-      const cumpleTexto = !this.filtroTexto || nombreCompleto.includes(texto) || (a.fecha && a.fecha.includes(texto));
-      return cumpleEstado && cumpleTexto;
-    });
+  // --- Formularios vacíos ---
+  private formCorreccionVacio(): CorreccionRequest {
+    return { horaEntrada: '', horaSalida: '', estado: 'PUNTUAL', tipoAusencia: null, observacion: '', motivoCambio: '' };
+  }
+
+  private formNuevaVacio(): NuevaAsistenciaRequest {
+    return {
+      usuarioId: null, asignacionId: null, fecha: hoyLocal(), horaEntrada: '07:00:00', horaSalida: '15:00:00',
+      estado: 'PUNTUAL', tipoAusencia: null, observacion: '', motivoJustificacion: ''
+    };
+  }
+
+  private formAusenciaVacio(): AusenciaRequest {
+    const hoy = hoyLocal();
+    return { usuarioId: null, tipoAusencia: 'V', desde: hoy, hasta: hoy, motivo: '', observacion: '' };
   }
 }

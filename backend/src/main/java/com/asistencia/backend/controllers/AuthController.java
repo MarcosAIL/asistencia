@@ -23,7 +23,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -36,12 +35,17 @@ public class AuthController {
     @Autowired
     AuditoriaAccesoRepository auditoriaAccesoRepository;
 
+    @Autowired
+    com.asistencia.backend.services.BloqueoLoginService bloqueoLoginService;
+
     private String getClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
             ip = request.getRemoteAddr();
         } else {
-            ip = ip.split(",")[0].trim();
+            // El proxy (Apache/Nginx) agrega la IP real al final: lo que venga antes lo pudo escribir el cliente
+            String[] partes = ip.split(",");
+            ip = partes[partes.length - 1].trim();
         }
         return ip != null ? ip : "127.0.0.1";
     }
@@ -52,6 +56,16 @@ public class AuthController {
         String userAgent = request.getHeader("User-Agent");
         if (userAgent != null && userAgent.length() > 250) {
             userAgent = userAgent.substring(0, 250);
+        }
+
+        // Cuenta bloqueada por intentos fallidos: ni siquiera se verifica la contraseña
+        java.util.Optional<Long> bloqueo = bloqueoLoginService.minutosRestantes(loginRequest.getUsername());
+        if (bloqueo.isPresent()) {
+            auditoriaAccesoRepository.save(new AuditoriaAcceso(
+                    loginRequest.getUsername(), ip, LocalDateTime.now(), false, "Intento con cuenta bloqueada", userAgent));
+            return ResponseEntity.status(423).body(new MessageResponse(
+                    "Cuenta bloqueada por varios intentos fallidos. Intente de nuevo en " + bloqueo.get()
+                            + " minuto(s) o pida al administrador que la desbloquee."));
         }
 
         try {
@@ -66,6 +80,8 @@ public class AuthController {
                     .map(item -> item.getAuthority())
                     .collect(Collectors.toList());
 
+            bloqueoLoginService.registrarExito(loginRequest.getUsername());
+
             // RF19: Auditoría de acceso exitoso
             auditoriaAccesoRepository.save(new AuditoriaAcceso(
                     loginRequest.getUsername(), ip, LocalDateTime.now(), true, "Autenticación exitosa", userAgent));
@@ -77,8 +93,16 @@ public class AuthController {
                     userDetails.getUrlsPermitidas()));
         } catch (AuthenticationException e) {
             // RF19: Auditoría de fallo de autenticación
+            boolean bloqueada = bloqueoLoginService.registrarFallo(loginRequest.getUsername());
             auditoriaAccesoRepository.save(new AuditoriaAcceso(
-                    loginRequest.getUsername(), ip, LocalDateTime.now(), false, "Fallo de credenciales o usuario inválido", userAgent));
+                    loginRequest.getUsername(), ip, LocalDateTime.now(), false,
+                    bloqueada ? "Fallo de credenciales: cuenta bloqueada temporalmente" : "Fallo de credenciales o usuario inválido",
+                    userAgent));
+            if (bloqueada) {
+                return ResponseEntity.status(423).body(new MessageResponse(
+                        "Demasiados intentos fallidos. La cuenta quedó bloqueada por "
+                                + bloqueoLoginService.getMinutosBloqueo() + " minutos."));
+            }
             return ResponseEntity.status(401).body(new MessageResponse("Error: Credenciales incorrectas o usuario no autorizado."));
         }
     }
@@ -87,6 +111,6 @@ public class AuthController {
     @GetMapping("/auditoria-accesos")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<List<AuditoriaAcceso>> getAuditoriaAccesos() {
-        return ResponseEntity.ok(auditoriaAccesoRepository.findAllByOrderByFechaHoraDesc());
+        return ResponseEntity.ok(auditoriaAccesoRepository.findTop500ByOrderByFechaHoraDesc());
     }
 }

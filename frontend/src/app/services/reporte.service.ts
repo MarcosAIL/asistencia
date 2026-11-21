@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { ReporteDiario, ReporteTareo } from '../models/dominio';
 
 export type FormatoExportacion = 'csv' | 'excel' | 'pdf';
 
@@ -21,8 +22,8 @@ export class ReporteService {
     return params;
   }
 
-  getTareoMensual(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<any[]> {
-    return this.http.get<any[]>(`${this.API_URL}/tareo?year=${year}&month=${month}${this.filtros(sedeId, areaId, usuarioId)}`);
+  getTareoMensual(year: number, month: number, sedeId?: number | null, areaId?: number | null, usuarioId?: number | null): Observable<ReporteTareo[]> {
+    return this.http.get<ReporteTareo[]>(`${this.API_URL}/tareo?year=${year}&month=${month}${this.filtros(sedeId, areaId, usuarioId)}`);
   }
 
   // RF21: tareo mensual en CSV, Excel (.xlsx) o PDF
@@ -39,13 +40,13 @@ export class ReporteService {
     });
   }
 
-  guardarObservacionTareo(usuarioId: number, year: number, month: number, observacion: string): Observable<any> {
+  guardarObservacionTareo(usuarioId: number, year: number, month: number, observacion: string): Observable<string> {
     return this.http.put(`${this.API_URL}/tareo/observacion`, { usuarioId, year, month, observacion }, { responseType: 'text' });
   }
 
   // RF20: reporte diario de asistencia
-  getReporteDiario(fecha: string, sedeId?: number | null, areaId?: number | null): Observable<any[]> {
-    return this.http.get<any[]>(`${this.API_URL}/diario?fecha=${fecha}${this.filtros(sedeId, areaId)}`);
+  getReporteDiario(fecha: string, sedeId?: number | null, areaId?: number | null): Observable<ReporteDiario[]> {
+    return this.http.get<ReporteDiario[]>(`${this.API_URL}/diario?fecha=${fecha}${this.filtros(sedeId, areaId)}`);
   }
 
   exportarDiario(formato: 'excel' | 'pdf', fecha: string, sedeId?: number | null, areaId?: number | null): Observable<Blob> {

@@ -8,6 +8,6 @@ import java.util.List;
 
 @Repository
 public interface AuditoriaAsistenciaRepository extends JpaRepository<AuditoriaAsistencia, Long> {
-    List<AuditoriaAsistencia> findAllByOrderByFechaModificacionDesc();
+    List<AuditoriaAsistencia> findTop500ByOrderByFechaModificacionDesc();
     List<AuditoriaAsistencia> findByAsistenciaIdOrderByFechaModificacionDesc(Long asistenciaId);
 }

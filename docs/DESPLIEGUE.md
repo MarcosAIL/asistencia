@@ -1,5 +1,7 @@
 # Despliegue en el VPS
 
+> Dominio de producción: **asistencia.siggppt.com**. Si el servidor usa **cPanel/WHM** (Apache) en vez de Nginx, el `.htaccess` ya viene incluido en `frontend/public/` y reemplaza la sección 6.
+
 Guía para poner en producción el Sistema de Control de Asistencia (Spring Boot + Angular + MySQL).
 
 ## 1. Requisitos del servidor
@@ -75,7 +77,14 @@ JWT_SECRET=<64 caracteres hex aleatorios>
 QR_SECRET=<cadena aleatoria larga>
 ADMIN_PASSWORD=<contraseña inicial del usuario admin>
 ARCHIVOS_DIR=/opt/asistencia/archivos
+# Opcional: orígenes extra que pueden llamar a la API (separados por coma).
+# Por defecto solo el APK (https://localhost); la web usa el mismo dominio y no lo necesita.
+# CORS_ORIGINS=https://localhost,capacitor://localhost
 ```
+
+Seguridad del login: tras **5 intentos fallidos seguidos** la cuenta queda bloqueada **15 minutos**
+(`app.login.max-intentos` y `app.login.minutos-bloqueo`). El administrador la desbloquea editando y
+guardando al usuario.
 
 Carpeta donde se guardan los sustentos PDF de las asistencias manuales (máx. 5 MB cada uno). Debe
 existir fuera del `.jar` para que no se pierda al actualizar, y entrar en las copias de seguridad:
@@ -127,7 +136,7 @@ journalctl -u asistencia -f
 
 ```nginx
 server {
-    server_name asistencia.midominio.com;
+    server_name asistencia.siggppt.com;
 
     root /var/www/asistencia;
     index index.html;
@@ -158,7 +167,7 @@ server {
 ```bash
 sudo ln -s /etc/nginx/sites-available/asistencia /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d asistencia.midominio.com
+sudo certbot --nginx -d asistencia.siggppt.com
 ```
 
 ## 7. Después del primer arranque
@@ -175,14 +184,14 @@ El sistema es una app instalable (PWA): se abre desde un ícono en el celular y 
 ### Kiosco de la sede (tablet o PC)
 
 1. **Con internet**, ingresar como administrador o supervisor, abrir **Kiosco QR de Marcación** y elegir la sede. El equipo guarda la clave de esa sede.
-2. En ese mismo equipo abrir `https://asistencia.midominio.com/kiosco` e instalar la app (menú de Chrome → **Instalar app**). Esa pantalla no necesita sesión.
+2. En ese mismo equipo abrir `https://asistencia.siggppt.com/kiosco` e instalar la app (menú de Chrome → **Instalar app**). Esa pantalla no necesita sesión.
 3. Desde entonces el QR se genera en el propio equipo, con o sin internet. Cuando hay internet, el kiosco corrige su reloj con la hora del servidor; si está desfasado más de 1 minuto, muestra un aviso.
 
 La clave del kiosco solo sirve para su sede. Si un equipo se pierde, cambiar `QR_SECRET` invalida todas las claves: hay que volver a activar los kioscos.
 
 ### Celular del operario
 
-1. **Con señal**, abrir `https://asistencia.midominio.com` en Chrome, iniciar sesión y aceptar **Instalar app** (o menú → **Agregar a la pantalla principal**). Dar permiso de cámara y de ubicación.
+1. **Con señal**, abrir `https://asistencia.siggppt.com` en Chrome, iniciar sesión y aceptar **Instalar app** (o menú → **Agregar a la pantalla principal**). Dar permiso de cámara y de ubicación.
 2. Sin señal, el operario abre la app, escanea el QR del kiosco y presiona **Guardar Marcación en el Celular**. El GPS funciona sin datos, aunque tarda más en ubicarse.
 3. Al recuperar la señal, la app envía sola las marcaciones guardadas (también con el botón **Enviar ahora**). Se aceptan hasta 7 días después (`marcacion.sin-conexion.max-dias`).
 
@@ -198,7 +207,7 @@ La sesión del operario dura 24 h. Si vence sin señal, puede seguir marcando: l
 
 Además de instalarse desde Chrome, la app se distribuye como APK. GitHub Actions lo genera solo (`.github/workflows/android-apk.yml`) cada vez que cambia el frontend.
 
-1. **Dirección del servidor (una sola vez):** en GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**, con nombre `API_URL` y valor `https://asistencia.midominio.com/api` (el dominio real del VPS, con HTTPS). Sin esta variable el APK se genera con la dirección de ejemplo y no puede iniciar sesión.
+1. **Dirección del servidor (una sola vez):** en GitHub, **Settings → Secrets and variables → Actions → Variables → New repository variable**, con nombre `API_URL` y valor `https://asistencia.siggppt.com/api` (el dominio real del VPS, con HTTPS). Sin esta variable el APK se genera con la dirección de ejemplo y no puede iniciar sesión.
 2. **Generar:** se genera solo con cada push al frontend. Para generarlo a mano: **Actions → APK Android → Run workflow**.
 3. **Descargar:** **Actions →** la última ejecución **→ Artifacts → asistencia-apk** (un `.zip` con `asistencia-v1.0.N.apk`). Se guarda 90 días.
 4. **Instalar:** pasar el `.apk` al celular (WhatsApp, cable o Drive), abrirlo y permitir **Instalar apps desconocidas**. Al abrir la app, aceptar los permisos de cámara y ubicación.

@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.Optional;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/asignaciones")
 public class AsignacionTurnoController {
@@ -39,6 +38,9 @@ public class AsignacionTurnoController {
 
     @Autowired
     private PlantillaHorarioRepository plantillaRepository;
+
+    @Autowired
+    private AsistenciaRepository asistenciaRepository;
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
@@ -69,10 +71,7 @@ public class AsignacionTurnoController {
     @GetMapping("/volantes")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public List<AsignacionTurno> getAsignacionesVolantes() {
-        return asignacionRepository.findAll().stream()
-                .filter(a -> a.getUsuario() != null && a.getUsuario().getRoles().stream()
-                        .anyMatch(r -> "ROLE_VOLANTE".equalsIgnoreCase(r.getNombre())))
-                .toList();
+        return asignacionRepository.findDeVolantes();
     }
 
     private String obtenerNombreDiaSemana(java.time.DayOfWeek dayOfWeek) {
@@ -100,6 +99,40 @@ public class AsignacionTurnoController {
         return diaFecha.equalsIgnoreCase(diaConfigurado.trim());
     }
 
+    /**
+     * Un turno adicional el mismo día es posible en casos excepcionales: no puede repetir el mismo turno,
+     * no puede cruzarse en horario con otro turno (incluido el nocturno del día anterior o siguiente)
+     * y exige una justificación. Devuelve el motivo del rechazo o null si es válido.
+     */
+    private String validarTurnoAdicional(Usuario usuario, Turno turno, java.time.LocalDate fecha, Long idExcluir, String justificacion) {
+        java.time.LocalDateTime inicio = java.time.LocalDateTime.of(fecha, turno.getHoraInicio());
+        java.time.LocalDateTime fin = inicio.plusMinutes(turno.duracionMinutos());
+        boolean hayOtroEseDia = false;
+        for (java.time.LocalDate dia : List.of(fecha.minusDays(1), fecha, fecha.plusDays(1))) {
+            for (AsignacionTurno otra : asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(usuario, dia)) {
+                if (otra.getId().equals(idExcluir)) continue;
+                if (dia.equals(fecha)) {
+                    hayOtroEseDia = true;
+                    if (otra.getTurno().getId().equals(turno.getId())) {
+                        return "El trabajador " + usuario.getNombres() + " " + usuario.getApellidos() + " ya tiene el turno "
+                                + turno.getNombre() + " el " + fecha + ".";
+                    }
+                }
+                java.time.LocalDateTime oInicio = java.time.LocalDateTime.of(dia, otra.getTurno().getHoraInicio());
+                java.time.LocalDateTime oFin = oInicio.plusMinutes(otra.getTurno().duracionMinutos());
+                if (inicio.isBefore(oFin) && oInicio.isBefore(fin)) {
+                    return "El turno " + turno.getNombre() + " se cruza en horario con el turno " + otra.getTurno().getNombre()
+                            + " del " + dia + " (" + otra.getTurno().getHoraInicio() + " - " + otra.getTurno().getHoraFin() + ").";
+                }
+            }
+        }
+        if (hayOtroEseDia && (justificacion == null || justificacion.trim().isEmpty())) {
+            return "TURNO_ADICIONAL: el trabajador ya tiene otro turno el " + fecha
+                    + ". Para asignarle un turno adicional (caso excepcional) escriba una justificación.";
+        }
+        return null;
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
     public ResponseEntity<?> createAsignacion(@RequestBody AsignacionTurnoRequest req) {
@@ -111,13 +144,13 @@ public class AsignacionTurnoController {
         }
         Usuario usuario = usuarioOpt.get();
 
-        // Un trabajador solo puede tener un turno por día
         if (req.getFecha() == null) {
             return ResponseEntity.badRequest().body("La fecha de la asignación es obligatoria.");
         }
-        if (asignacionRepository.existsByUsuarioAndFecha(usuario, req.getFecha())) {
-            return ResponseEntity.badRequest().body("El trabajador " + usuario.getNombres() + " " + usuario.getApellidos()
-                    + " ya tiene un turno asignado el " + req.getFecha() + ". Edite la asignación existente.");
+        // Normalmente un turno por día; un turno adicional es excepcional y se valida aparte
+        String rechazoTurnoExtra = validarTurnoAdicional(usuario, turnoOpt.get(), req.getFecha(), null, req.getJustificacion());
+        if (rechazoTurnoExtra != null) {
+            return ResponseEntity.badRequest().body(rechazoTurnoExtra);
         }
 
         // RN-03: Régimen fijo de Jardinería (solo turno mañana, descanso dominical inalterable)
@@ -170,13 +203,12 @@ public class AsignacionTurnoController {
         }
         Usuario usuario = usuarioOpt.get();
 
-        // Un trabajador solo puede tener un turno por día
         if (req.getFecha() == null) {
             return ResponseEntity.badRequest().body("La fecha de la asignación es obligatoria.");
         }
-        if (asignacionRepository.existsByUsuarioAndFechaAndIdNot(usuario, req.getFecha(), id)) {
-            return ResponseEntity.badRequest().body("El trabajador " + usuario.getNombres() + " " + usuario.getApellidos()
-                    + " ya tiene un turno asignado el " + req.getFecha() + ". Edite la asignación existente.");
+        String rechazoTurnoExtra = validarTurnoAdicional(usuario, turnoOpt.get(), req.getFecha(), id, req.getJustificacion());
+        if (rechazoTurnoExtra != null) {
+            return ResponseEntity.badRequest().body(rechazoTurnoExtra);
         }
 
         // RN-03: Régimen fijo de Jardinería
@@ -295,9 +327,8 @@ public class AsignacionTurnoController {
                     continue;
                 }
 
-                // Si no existe asignación previa para ese día, crearla
-                Optional<AsignacionTurno> existente = asignacionRepository.findByUsuarioAndFecha(user, fechaActual);
-                if (existente.isEmpty()) {
+                // La planificación masiva no agrega turnos adicionales: solo llena días sin turno
+                if (!asignacionRepository.existsByUsuarioAndFecha(user, fechaActual)) {
                     AsignacionTurno nueva = new AsignacionTurno();
                     nueva.setUsuario(user);
                     nueva.setTurno(turno);
@@ -324,11 +355,18 @@ public class AsignacionTurnoController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> deleteAsignacion(@PathVariable Long id) {
-        if (asignacionRepository.existsById(id)) {
-            asignacionRepository.deleteById(id);
-            return ResponseEntity.ok("Asignación eliminada exitosamente!");
+        Optional<AsignacionTurno> asignacion = asignacionRepository.findById(id);
+        if (asignacion.isEmpty()) {
+            return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.notFound().build();
+        // Las asistencias ya registradas en ese turno no se pierden: quedan como registro del día
+        for (Asistencia a : asistenciaRepository.findByAsignacion(asignacion.get())) {
+            a.setAsignacion(null);
+            asistenciaRepository.save(a);
+        }
+        asignacionRepository.delete(asignacion.get());
+        return ResponseEntity.ok("Asignación eliminada exitosamente!");
     }
 }

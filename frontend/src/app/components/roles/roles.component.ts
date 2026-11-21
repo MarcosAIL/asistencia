@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Privilegio, Rol } from '../../models/dominio';
+import { ToastService } from '../../services/toast.service';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +14,8 @@ import { environment } from '../../../environments/environment';
   styleUrl: './roles.component.css'
 })
 export class RolesComponent {
-  roles: any[] = [];
+  private readonly toast = inject(ToastService);
+  roles: Rol[] = [];
   loading = true;
   error = '';
   
@@ -22,8 +25,8 @@ export class RolesComponent {
   };
 
   showPermissionsModal = false;
-  selectedRole: any = null;
-  privilegiosList: any[] = [];
+  selectedRole: Rol | null = null;
+  privilegiosList: Privilegio[] = [];
   selectedPrivileges: number[] = [];
 
   constructor(private http: HttpClient) {}
@@ -35,7 +38,7 @@ export class RolesComponent {
 
   fetchRoles(): void {
     this.loading = true;
-    this.http.get<any[]>(`${environment.apiUrl}/roles`).subscribe({
+    this.http.get<Rol[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
         this.roles = data;
         this.loading = false;
@@ -48,7 +51,7 @@ export class RolesComponent {
   }
 
   fetchPrivilegios(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
+    this.http.get<Privilegio[]>(`${environment.apiUrl}/roles/privilegios`).subscribe({
       next: (data) => {
         this.privilegiosList = data;
       },
@@ -82,14 +85,14 @@ export class RolesComponent {
         this.fetchRoles();
       },
       error: (err) => {
-        alert(err.error || 'Error al guardar el rol');
+        this.toast.errorHttp(err, 'Error al guardar el rol');
       }
     });
   }
 
-  openPermissionsModal(rol: any): void {
+  openPermissionsModal(rol: Rol): void {
     this.selectedRole = rol;
-    this.selectedPrivileges = rol.privilegios ? rol.privilegios.map((p: any) => p.id) : [];
+    this.selectedPrivileges = rol.privilegios ? rol.privilegios.map((p) => p.id) : [];
     this.showPermissionsModal = true;
   }
 
@@ -98,8 +101,8 @@ export class RolesComponent {
     this.selectedRole = null;
   }
 
-  togglePrivilege(privilegioId: number, event: any): void {
-    if (event.target.checked) {
+  togglePrivilege(privilegioId: number, event: Event): void {
+    if ((event.target as HTMLInputElement).checked) {
       if (!this.selectedPrivileges.includes(privilegioId)) {
         this.selectedPrivileges.push(privilegioId);
       }
@@ -117,7 +120,7 @@ export class RolesComponent {
         this.fetchRoles();
       },
       error: (err) => {
-        alert(err.error || 'Error al actualizar permisos');
+        this.toast.errorHttp(err, 'Error al actualizar permisos');
       }
     });
   }

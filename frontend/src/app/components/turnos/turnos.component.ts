@@ -1,7 +1,15 @@
+import { Turno } from '../../models/dominio';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TurnoService } from '../../services/turno.service';
+
+interface FormTurno {
+  nombre: string | null;
+  horaInicio: string | null;
+  horaFin: string | null;
+  esNocturno: boolean;
+}
 
 @Component({
   selector: 'app-turnos',
@@ -11,8 +19,8 @@ import { TurnoService } from '../../services/turno.service';
   styleUrls: ['./turnos.component.css']
 })
 export class TurnosComponent implements OnInit {
-  turnos: any[] = [];
-  form: any = {
+  turnos: Turno[] = [];
+  form: FormTurno = {
     nombre: null,
     horaInicio: null,
     horaFin: null,
@@ -39,9 +47,9 @@ export class TurnosComponent implements OnInit {
 
   saveTurno(): void {
     const data = {
-      nombre: this.form.nombre,
-      horaInicio: this.form.horaInicio,
-      horaFin: this.form.horaFin,
+      nombre: this.form.nombre ?? '',
+      horaInicio: this.form.horaInicio ?? '',
+      horaFin: this.form.horaFin ?? '',
       esNocturno: this.form.esNocturno
     };
 
@@ -66,13 +74,13 @@ export class TurnosComponent implements OnInit {
     }
   }
 
-  editTurno(turno: any): void {
+  editTurno(turno: Turno): void {
     this.isEdit = true;
     this.currentId = turno.id;
     this.form.nombre = turno.nombre;
     this.form.horaInicio = turno.horaInicio;
     this.form.horaFin = turno.horaFin;
-    this.form.esNocturno = turno.esNocturno;
+    this.form.esNocturno = !!turno.esNocturno;
   }
 
   deleteTurno(id: number): void {

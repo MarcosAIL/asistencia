@@ -43,7 +43,7 @@ export class IncidenciaService {
     return this.http.get<IncidenciaResumen>(`${this.API_URL}/resumen`);
   }
 
-  resolver(id: number): Observable<any> {
-    return this.http.put(`${this.API_URL}/${id}/resolver`, {});
+  resolver(id: number): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.API_URL}/${id}/resolver`, {});
   }
 }

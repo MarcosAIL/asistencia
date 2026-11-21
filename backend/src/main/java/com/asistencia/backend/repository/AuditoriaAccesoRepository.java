@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface AuditoriaAccesoRepository extends JpaRepository<AuditoriaAcceso, Long> {
-    List<AuditoriaAcceso> findAllByOrderByFechaHoraDesc();
+    List<AuditoriaAcceso> findTop500ByOrderByFechaHoraDesc();
 }
