@@ -1,6 +1,11 @@
 <div class="min-h-screen bg-gray-50 flex" *ngIf="currentUser">
   <!-- Sidebar -->
-  <aside class="w-64 bg-slate-900 text-white hidden md:flex md:flex-col shadow-xl">
+  <!-- Fondo oscuro detrás del menú en el celular: al tocarlo se cierra -->
+  <div *ngIf="menuAbierto" (click)="cerrarMenu()" class="fixed inset-0 bg-black/50 z-30 md:hidden"></div>
+
+  <!-- En el celular el menú se desliza desde la izquierda (botón ☰); en pantallas grandes está siempre visible -->
+  <aside class="fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white flex flex-col shadow-xl overflow-y-auto transform transition-transform duration-200 md:static md:z-auto md:translate-x-0 md:shrink-0"
+         [class.-translate-x-full]="!menuAbierto">
     <div class="h-16 flex items-center px-6 border-b border-slate-800">
       <div class="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center mr-3">
         <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
@@ -10,7 +15,7 @@
     
     <div class="px-4 py-6 text-xs font-semibold text-slate-400 uppercase tracking-wider">Navegación</div>
     
-    <nav class="flex-1 px-4 space-y-4">
+    <nav class="flex-1 px-4 space-y-4" (click)="cerrarMenu()">
       <!-- Módulo Principal -->
       <div>
         <a routerLink="/dashboard/home" routerLinkActive="bg-blue-600 text-white" [routerLinkActiveOptions]="{exact: true}" class="flex items-center px-4 py-3 text-slate-300 hover:bg-slate-800 hover:text-white rounded-lg transition-colors group">
@@ -108,13 +113,16 @@
   </aside>
 
   <!-- Main Content -->
-  <main class="flex-1 flex flex-col min-h-0 overflow-hidden">
+  <main class="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden">
     <!-- Top Header -->
-    <header class="bg-white h-16 border-b border-gray-200 flex items-center justify-between px-6 lg:px-10 z-10 relative">
+    <header class="bg-white h-16 border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 lg:px-10 z-10 relative">
       <div class="flex items-center">
-        <h1 class="text-xl font-bold text-gray-800">Panel Principal</h1>
+        <button (click)="menuAbierto = true" class="md:hidden mr-3 p-2 -ml-2 text-gray-700 hover:bg-gray-100 rounded-lg focus:outline-none" aria-label="Abrir menú">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+        <h1 class="text-lg sm:text-xl font-bold text-gray-800">Panel Principal</h1>
       </div>
-      <div class="flex items-center space-x-5">
+      <div class="flex items-center space-x-3 sm:space-x-5">
         <!-- Notificaciones de Incidencias para Supervisor / Admin (RF16) -->
         <div class="relative" *ngIf="isSupervisorOrAdmin()">
           <button (click)="toggleDropdownAlertas()" class="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-full transition focus:outline-none" title="Alertas e incidencias operativas">
@@ -163,7 +171,7 @@
     </header>
 
     <!-- Content Area -->
-    <div class="flex-1 overflow-auto p-6 lg:p-10">
+    <div class="flex-1 overflow-auto p-3 sm:p-6 lg:p-10">
       <router-outlet></router-outlet>
     </div>
   </main>

@@ -3,6 +3,7 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { SIN_CIERRE_DE_SESION } from '../helpers/auth.interceptor';
+import { hmacSha256Hex } from '../helpers/hmac';
 
 const API_URL = `${environment.apiUrl}/marcacion`;
 
@@ -51,10 +52,22 @@ export class MarcacionService {
 // RF11: QR dinámico firmado en el propio kiosco, sin internet. Mismo formato que valida el backend:
 // base64url("sedeId:timestamp:HMAC-SHA256(claveDeLaSede, "sedeId:timestamp")").
 export async function firmarQrKiosco(clave: string, sedeId: number, timestamp: number): Promise<string> {
-  const texto = new TextEncoder();
-  const llave = await crypto.subtle.importKey('raw', texto.encode(clave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const datos = `${sedeId}:${Math.round(timestamp)}`;
-  const firma = new Uint8Array(await crypto.subtle.sign('HMAC', llave, texto.encode(datos)));
-  const hex = Array.from(firma, b => b.toString(16).padStart(2, '0')).join('');
+  const hex = await firmaHex(clave, datos);
   return btoa(`${datos}:${hex}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// crypto.subtle solo existe en páginas HTTPS: si falta, se usa la versión en JavaScript puro (mismo resultado)
+async function firmaHex(clave: string, datos: string): Promise<string> {
+  if (globalThis.crypto?.subtle) {
+    try {
+      const texto = new TextEncoder();
+      const llave = await crypto.subtle.importKey('raw', texto.encode(clave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const firma = new Uint8Array(await crypto.subtle.sign('HMAC', llave, texto.encode(datos)));
+      return Array.from(firma, b => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      // se usa la alternativa de abajo
+    }
+  }
+  return hmacSha256Hex(clave, datos);
 }

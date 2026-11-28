@@ -7,6 +7,15 @@ import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 
+// Respuesta del servidor al importar el Excel de personal
+interface ResultadoImportacion {
+  importado: boolean;
+  filasLeidas: number;
+  creados: number;
+  actualizados: number;
+  errores: { fila: number; mensaje: string }[];
+}
+
 // Formulario de alta/edición de trabajador (se envía tal cual al backend)
 interface FormTrabajador {
   nombres: string;
@@ -85,6 +94,65 @@ export class PersonalComponent implements OnInit {
     this.fetchRoles();
     this.fetchCategorias();
     this.fetchAreas();
+  }
+
+  // ---- Carga masiva por Excel ----
+  importando = false;
+  resultadoImportacion: ResultadoImportacion | null = null;
+
+  descargarPlantilla(): void {
+    this.descargar('users/plantilla', 'plantilla-personal.xlsx');
+  }
+
+  exportarPersonal(): void {
+    this.descargar('users/exportar', 'personal.xlsx');
+  }
+
+  private descargar(ruta: string, nombre: string): void {
+    this.http.get(`${environment.apiUrl}/${ruta}`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = nombre;
+        enlace.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.toast.error('No se pudo descargar el archivo. Revisa tu conexión e inténtalo de nuevo.')
+    });
+  }
+
+  alElegirArchivo(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = ''; // permite volver a elegir el mismo archivo después de corregirlo
+    if (!archivo) return;
+    if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+      this.toast.error('El archivo debe ser Excel (.xlsx). Usa la plantilla del sistema.');
+      return;
+    }
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    this.importando = true;
+    this.resultadoImportacion = null;
+    this.http.post<ResultadoImportacion>(`${environment.apiUrl}/users/importar`, datos).subscribe({
+      next: (res) => {
+        this.importando = false;
+        this.resultadoImportacion = res;
+        if (res.importado) {
+          this.toast.exito(`Importación lista: ${res.creados} nuevos y ${res.actualizados} actualizados.`);
+          this.fetchUsers();
+        }
+      },
+      error: (err) => {
+        this.importando = false;
+        this.toast.errorHttp(err, 'No se pudo importar el archivo. Inténtalo de nuevo.');
+      }
+    });
+  }
+
+  cerrarResultado(): void {
+    this.resultadoImportacion = null;
   }
 
   fetchUsers(): void {

@@ -187,9 +187,10 @@ export class QrKioscoComponent implements OnInit, OnDestroy {
       const token = await firmarQrKiosco(this.config.clave, this.config.sedeId, this.horaCorregida());
       this.qrDataUrl = await QRCode.toDataURL(token, { width: 420, margin: 1, errorCorrectionLevel: 'M' });
       if (!this.cargando) this.error = '';
-    } catch {
-      // crypto.subtle solo existe en páginas HTTPS (o localhost)
-      this.error = 'No se pudo generar el código QR. El kiosco debe abrirse con https://';
+    } catch (e) {
+      this.error = 'No se pudo generar el código QR' + (location.protocol === 'http:' && location.hostname !== 'localhost'
+        ? '. Abre el kiosco con https:// (con http:// el celular no podrá usar la cámara).'
+        : `: ${e instanceof Error ? e.message : e}`);
     }
   }
 

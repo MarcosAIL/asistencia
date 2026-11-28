@@ -57,6 +57,8 @@ public class ReporteService {
         YearMonth mes = YearMonth.of(year, month);
         List<Usuario> usuarios = usuarioRepository.findAll().stream()
                 .filter(u -> !Boolean.TRUE.equals(u.getEliminado()))
+                // El administrador del sistema no marca asistencia: no es trabajador y no debe salir en el tareo
+                .filter(u -> !esAdministrador(u))
                 .filter(u -> usuarioId == null || u.getId().equals(usuarioId))
                 .filter(u -> areaId == null || (u.getAreas() != null && u.getAreas().stream().anyMatch(a -> a.getId().equals(areaId))))
                 .filter(u -> sedeId == null || (u.getAreas() != null && u.getAreas().stream()
@@ -69,6 +71,10 @@ public class ReporteService {
                 .collect(Collectors.toMap(o -> o.getUsuario().getId(), ObservacionTareo::getTexto, (a, b) -> a));
         return calcularTareo(mes, usuarios, asignaciones, asistencias, feriadoService.fechasDelMes(mes),
                 observaciones, LocalDateTime.now(reloj));
+    }
+
+    static boolean esAdministrador(Usuario u) {
+        return u.getRoles() != null && u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equals(r.getNombre()));
     }
 
     /** Cálculo puro del tareo: mismo resultado para los mismos datos, sin base de datos. */

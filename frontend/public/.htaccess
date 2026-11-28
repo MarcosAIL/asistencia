@@ -4,6 +4,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # Siempre por HTTPS: sin candado el navegador bloquea la cámara y el GPS
+  RewriteCond %{HTTPS} off
+  RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
   # /api -> backend Spring Boot (requiere mod_proxy y mod_proxy_http, incluidos en EasyApache 4)
   RewriteRule ^api/(.*)$ http://127.0.0.1:8080/api/$1 [P,L]
 

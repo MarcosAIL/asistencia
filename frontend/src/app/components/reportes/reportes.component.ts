@@ -98,7 +98,7 @@ export class ReportesComponent implements OnInit {
 
     this.cargarAreas();
 
-    this.http.get<Usuario[]>(`${environment.apiUrl}/users`).subscribe({
+    this.http.get<Usuario[]>(`${environment.apiUrl}/users?tipo=personal`).subscribe({
       next: (data) => this.usuarios = data.filter(u => !u.eliminado),
       error: (e) => console.error('Error cargando usuarios', e)
     });

@@ -1,12 +1,12 @@
 <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden" [class.min-h-screen]="!puedeConfigurar">
-  <div class="px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-gray-50/50">
+  <div class="px-4 sm:px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-gray-50/50">
     <div>
       <h3 class="text-lg font-bold text-gray-900">Kiosco de Marcación: QR Dinámico</h3>
       <p class="text-sm text-gray-500 mt-1">Muestra este código en la entrada de la sede. Se renueva solo y funciona también sin internet.</p>
     </div>
     <div class="flex items-center gap-3">
       <select *ngIf="puedeConfigurar" [(ngModel)]="selectedSedeId" (ngModelChange)="onSedeChange()" [disabled]="cargando"
-              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[14rem]">
+              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-0 flex-1 sm:flex-none sm:min-w-[14rem]">
         <option [ngValue]="null">{{ config ? 'Desactivar este kiosco' : 'Selecciona una sede...' }}</option>
         <option *ngFor="let sede of sedes" [ngValue]="sede.id">{{ sede.nombre }}</option>
       </select>
@@ -32,7 +32,7 @@
     En la sede, abre <span class="font-mono font-semibold">{{ urlKiosco }}</span> e instala la app: el código se seguirá generando sin internet y sin iniciar sesión.
   </div>
 
-  <div #pantalla class="bg-white flex flex-col items-center justify-center p-8 min-h-[32rem]">
+  <div #pantalla class="bg-white flex flex-col items-center justify-center p-4 sm:p-8 min-h-[32rem]">
     <div *ngIf="!config && !cargando" class="text-center text-gray-500 max-w-md">
       <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2z"></path></svg>
       <ng-container *ngIf="puedeConfigurar">
@@ -61,9 +61,9 @@
       </span>
 
       <img [src]="qrDataUrl" alt="Código QR de marcación de asistencia"
-           class="w-80 h-80 sm:w-96 sm:h-96 my-6 border-8 border-white rounded-xl shadow-lg ring-1 ring-gray-200">
+           class="w-full max-w-xs sm:max-w-sm aspect-square my-6 border-8 border-white rounded-xl shadow-lg ring-1 ring-gray-200">
 
-      <div class="w-80 sm:w-96">
+      <div class="w-full max-w-xs sm:max-w-sm">
         <div class="flex justify-between text-sm text-gray-500 mb-1">
           <span>Nuevo código en</span>
           <span class="font-semibold tabular-nums">{{ segundosRestantes }} s</span>

@@ -218,4 +218,13 @@ class ReporteServiceTest {
 
         assertEquals("J", dia(calcular(), 12));
     }
+
+    @Test
+    void elAdministradorNoEsTrabajadorYNoEntraAlTareo() {
+        Usuario admin = new Usuario("admin", "x", "Administrador", "Principal", "00000000", null);
+        admin.setRoles(new HashSet<>(Set.of(new com.asistencia.backend.models.Rol("ROLE_ADMIN"))));
+
+        assertTrue(ReporteService.esAdministrador(admin));
+        assertFalse(ReporteService.esAdministrador(trabajador));
+    }
 }

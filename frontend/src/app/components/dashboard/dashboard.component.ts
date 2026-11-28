@@ -17,6 +17,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   totalAlertas: number = 0;
   alertasRecientes: Incidencia[] = [];
   mostrarDropdownAlertas: boolean = false;
+  // Menú lateral abierto (solo se usa en el celular)
+  menuAbierto = false;
   private timerAlertas?: ReturnType<typeof setInterval>;
 
   constructor(
@@ -55,6 +57,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   toggleDropdownAlertas(): void {
     this.mostrarDropdownAlertas = !this.mostrarDropdownAlertas;
+  }
+
+  cerrarMenu(): void {
+    this.menuAbierto = false;
   }
 
   cerrarDropdownAlertas(): void {

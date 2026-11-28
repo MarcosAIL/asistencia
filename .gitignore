@@ -4,3 +4,9 @@ backend/archivos/
 archivos/
 
 .claude/
+
+subir/
+
+# Nunca subir contraseñas ni claves
+contraseñas.txt
+*.env
