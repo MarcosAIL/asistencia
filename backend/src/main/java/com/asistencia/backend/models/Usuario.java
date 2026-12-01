@@ -75,6 +75,11 @@ public class Usuario {
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private java.time.LocalDateTime bloqueadoHasta;
 
+    // La contraseña la puso otra persona (admin, importación por Excel) o es igual al DNI/usuario:
+    // el trabajador debe cambiarla antes de usar el sistema
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private Boolean debeCambiarPassword = false;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "usuario_roles",
             joinColumns = @JoinColumn(name = "usuario_id"),

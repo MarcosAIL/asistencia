@@ -110,6 +110,7 @@ public class UserController {
         }
 
         usuario.setPassword(encoder.encode(usuario.getPassword()));
+        usuario.setDebeCambiarPassword(true);
         usuario.setEliminado(false);
 
         // Asociar Categoría si fue enviada
@@ -182,6 +183,7 @@ public class UserController {
             
             if (updatedUsuario.getPassword() != null && !updatedUsuario.getPassword().isEmpty()) {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));
+                user.setDebeCambiarPassword(true); // la conoce quien la escribió: el trabajador debe cambiarla
             }
 
             // Si el formulario no envía roles, se conservan los actuales (evita dejar al usuario sin acceso)

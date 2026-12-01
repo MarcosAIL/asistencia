@@ -22,9 +22,12 @@ public class UserDetailsImpl implements UserDetails {
     private Collection<? extends GrantedAuthority> authorities;
     private Boolean activo;
     private List<String> urlsPermitidas;
+    private boolean debeCambiarPassword;
 
     public UserDetailsImpl(Long id, String username, String password, Boolean activo,
-                           Collection<? extends GrantedAuthority> authorities, List<String> urlsPermitidas) {
+                           Collection<? extends GrantedAuthority> authorities, List<String> urlsPermitidas,
+                           boolean debeCambiarPassword) {
+        this.debeCambiarPassword = debeCambiarPassword;
         this.id = id;
         this.username = username;
         this.password = password;
@@ -51,7 +54,12 @@ public class UserDetailsImpl implements UserDetails {
                 usuario.getPassword(),
                 usuario.getActivo(),
                 authorities,
-                urlsPermitidas);
+                urlsPermitidas,
+                Boolean.TRUE.equals(usuario.getDebeCambiarPassword()));
+    }
+
+    public boolean isDebeCambiarPassword() {
+        return debeCambiarPassword;
     }
 
     public List<String> getUrlsPermitidas() {

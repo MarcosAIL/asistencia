@@ -80,6 +80,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return this.hasRole('ROLE_ADMIN');
   }
 
+  cambiarPassword(): void {
+    this.menuAbierto = false;
+    this.authService.abrirCambioPassword();
+  }
+
   logout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);

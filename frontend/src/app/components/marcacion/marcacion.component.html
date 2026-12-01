@@ -125,7 +125,10 @@
       
       <div class="text-center mt-4">
         <a *ngIf="!authService.esPersonalOperativo()" routerLink="/dashboard/home" class="text-sm text-blue-600 hover:underline font-medium">Volver al Panel Principal</a>
-        <button *ngIf="authService.esPersonalOperativo()" type="button" (click)="cerrarSesion()" class="text-sm text-red-600 hover:underline font-medium">Cerrar sesión</button>
+        <div *ngIf="authService.esPersonalOperativo()" class="flex justify-center gap-6">
+          <button type="button" (click)="authService.abrirCambioPassword()" class="text-sm text-blue-600 hover:underline font-medium">Cambiar contraseña</button>
+          <button type="button" (click)="cerrarSesion()" class="text-sm text-red-600 hover:underline font-medium">Cerrar sesión</button>
+        </div>
       </div>
     </form>
   </div>

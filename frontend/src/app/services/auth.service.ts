@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { JwtResponse } from '../models/usuario.model';
 import { UsuarioSesion } from '../models/dominio';
 import { environment } from '../../environments/environment';
@@ -11,9 +11,20 @@ const httpOptions = {
   headers: new HttpHeaders({ 'Content-Type': 'application/json' })
 };
 
+// Dentro del APK (Capacitor) el celular es personal: la sesión se recuerda sin importar el rol
+type VentanaCapacitor = Window & { Capacitor?: { isNativePlatform?: () => boolean } };
+export function esAppNativa(): boolean {
+  return !!(window as VentanaCapacitor).Capacitor?.isNativePlatform?.();
+}
+
 // El operario marca desde su propio celular, a veces sin señal: su sesión se guarda en el celular
 // (localStorage) para que la app abra sin internet aunque la haya cerrado. Administradores y
-// supervisores usan PCs compartidas: su sesión termina al cerrar el navegador (sessionStorage).
+// supervisores usan PCs compartidas: en el navegador su sesión termina al cerrarlo (sessionStorage),
+// pero en el APK también se guarda en el celular.
+function recordarSesion(user: UsuarioSesion | null): boolean {
+  return esAppNativa() || esRolOperativo(user);
+}
+
 function esRolOperativo(user: UsuarioSesion | null): boolean {
   const roles: string[] = Array.isArray(user?.roles) ? user.roles : [];
   return !roles.includes('ROLE_ADMIN') && !roles.includes('ROLE_SUPERVISOR');
@@ -39,24 +50,50 @@ function quitar(almacen: () => Storage): void {
   providedIn: 'root'
 })
 export class AuthService {
-  constructor(private http: HttpClient) {}
+  // Abre el modal de cambio de contraseña: 'obligatorio' en el primer ingreso, 'voluntario' desde el menú
+  readonly cambioPassword$ = new BehaviorSubject<'obligatorio' | 'voluntario' | null>(null);
+
+  constructor(private http: HttpClient) {
+    if (this.getUser()?.debeCambiarPassword) this.cambioPassword$.next('obligatorio');
+  }
 
   login(username: string, password: string): Observable<JwtResponse> {
     return this.http.post<JwtResponse>(
       AUTH_API + 'login',
-      { username, password },
+      { username, password, recordar: esAppNativa() },
       httpOptions
     );
+  }
+
+  cambiarPassword(passwordActual: string, passwordNueva: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(AUTH_API + 'cambiar-password', { passwordActual, passwordNueva }, httpOptions)
+      .pipe(tap(() => {
+        const user = this.getUser();
+        if (user) this.guardar({ ...user, debeCambiarPassword: false });
+        this.cambioPassword$.next(null);
+      }));
+  }
+
+  abrirCambioPassword(): void {
+    if (this.cambioPassword$.value !== 'obligatorio') this.cambioPassword$.next('voluntario');
   }
 
   logout(): void {
     quitar(() => window.sessionStorage);
     quitar(() => window.localStorage);
+    this.cambioPassword$.next(null);
   }
 
   public saveUser(user: UsuarioSesion): void {
     this.logout();
-    const almacen = esRolOperativo(user) ? window.localStorage : window.sessionStorage;
+    this.guardar(user);
+    if (user.debeCambiarPassword) this.cambioPassword$.next('obligatorio');
+  }
+
+  private guardar(user: UsuarioSesion): void {
+    quitar(() => window.sessionStorage);
+    quitar(() => window.localStorage);
+    const almacen = recordarSesion(user) ? window.localStorage : window.sessionStorage;
     almacen.setItem(USER_KEY, JSON.stringify(user));
   }
 

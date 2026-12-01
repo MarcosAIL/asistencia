@@ -183,4 +183,5 @@ export interface UsuarioSesion {
   urls?: string[];
   token?: string;
   accessToken?: string;
+  debeCambiarPassword?: boolean;
 }

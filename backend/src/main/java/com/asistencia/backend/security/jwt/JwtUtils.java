@@ -17,19 +17,28 @@ public class JwtUtils {
     private String jwtSecret;
 
     @Value("${jwt.expirationMs}")
-    private int jwtExpirationMs;
+    private long jwtExpirationMs;
+
+    // Sesión recordada en el APK: el celular es personal y no debe pedir credenciales cada día
+    @Value("${jwt.expiracion-recordar-dias:30}")
+    private long diasSesionRecordada;
 
     private Key key() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
 
     public String generateJwtToken(Authentication authentication) {
+        return generateJwtToken(authentication, false);
+    }
+
+    public String generateJwtToken(Authentication authentication, boolean recordar) {
         UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
+        long duracionMs = recordar ? diasSesionRecordada * 24L * 60 * 60 * 1000 : jwtExpirationMs;
 
         return Jwts.builder()
                 .setSubject((userPrincipal.getUsername()))
                 .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
+                .setExpiration(new Date((new Date()).getTime() + duracionMs))
                 .signWith(key(), SignatureAlgorithm.HS256)
                 .compact();
     }

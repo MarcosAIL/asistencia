@@ -27,6 +27,10 @@ export class AuthInterceptor implements HttpInterceptor {
           this.authService.logout();
           this.router.navigate(['/login']);
         }
+        // Contraseña inicial sin cambiar (o reasignada por el admin): el servidor solo permite cambiarla
+        if (error.status === 403 && error.error?.codigo === 'CAMBIO_PASSWORD') {
+          this.authService.cambioPassword$.next('obligatorio');
+        }
         return throwError(() => error);
       })
     );

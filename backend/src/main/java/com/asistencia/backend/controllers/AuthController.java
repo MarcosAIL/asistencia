@@ -1,6 +1,7 @@
 package com.asistencia.backend.controllers;
 
 import com.asistencia.backend.models.AuditoriaAcceso;
+import com.asistencia.backend.payload.request.CambioPasswordRequest;
 import com.asistencia.backend.payload.request.LoginRequest;
 import com.asistencia.backend.payload.response.JwtResponse;
 import com.asistencia.backend.payload.response.MessageResponse;
@@ -38,6 +39,9 @@ public class AuthController {
     @Autowired
     com.asistencia.backend.services.BloqueoLoginService bloqueoLoginService;
 
+    @Autowired
+    com.asistencia.backend.services.CambioPasswordService cambioPasswordService;
+
     private String getClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
@@ -73,7 +77,7 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
-            String jwt = jwtUtils.generateJwtToken(authentication);
+            String jwt = jwtUtils.generateJwtToken(authentication, Boolean.TRUE.equals(loginRequest.getRecordar()));
 
             UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
             List<String> roles = userDetails.getAuthorities().stream()
@@ -90,7 +94,8 @@ public class AuthController {
                     userDetails.getId(),
                     userDetails.getUsername(),
                     roles,
-                    userDetails.getUrlsPermitidas()));
+                    userDetails.getUrlsPermitidas(),
+                    cambioPasswordService.debeCambiarAlIngresar(userDetails.getUsername(), loginRequest.getPassword())));
         } catch (AuthenticationException e) {
             // RF19: Auditoría de fallo de autenticación
             boolean bloqueada = bloqueoLoginService.registrarFallo(loginRequest.getUsername());
@@ -105,6 +110,19 @@ public class AuthController {
             }
             return ResponseEntity.status(401).body(new MessageResponse("Error: Credenciales incorrectas o usuario no autorizado."));
         }
+    }
+
+    // Cambio de contraseña del propio usuario (obligatorio en el primer ingreso)
+    @PostMapping("/cambiar-password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> cambiarPassword(@Valid @RequestBody CambioPasswordRequest cambio, Authentication authentication) {
+        UserDetailsImpl usuario = (UserDetailsImpl) authentication.getPrincipal();
+        try {
+            cambioPasswordService.cambiar(usuario.getId(), cambio.getPasswordActual(), cambio.getPasswordNueva());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
+        }
+        return ResponseEntity.ok(new MessageResponse("Contraseña actualizada correctamente."));
     }
 
     // RF19: Endpoint para consulta de auditoría de accesos

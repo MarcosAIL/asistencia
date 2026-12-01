@@ -1,5 +1,6 @@
 package com.asistencia.backend.security.jwt;
 
+import com.asistencia.backend.security.services.UserDetailsImpl;
 import com.asistencia.backend.security.services.UserDetailsServiceImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -42,6 +43,16 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                                 null,
                                 userDetails.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                // Con la contraseña inicial (DNI o la que puso el admin) solo puede cambiarla:
+                // así quien conoce el DNI de un compañero no puede marcar por él sin que se note
+                if (userDetails instanceof UserDetailsImpl detalle && detalle.isDebeCambiarPassword()
+                        && !request.getServletPath().startsWith("/api/auth/")) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"message\":\"Debe cambiar su contraseña antes de continuar.\",\"codigo\":\"CAMBIO_PASSWORD\"}");
+                    return;
+                }
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }

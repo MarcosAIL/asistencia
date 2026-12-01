@@ -5,4 +5,5 @@ export interface JwtResponse {
   username: string;
   roles: string[];
   urls: string[];
+  debeCambiarPassword?: boolean;
 }

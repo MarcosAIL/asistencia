@@ -552,6 +552,7 @@ public class ImportacionPersonalService {
             if (!username.isEmpty()) u.setUsername(username);
             if (!password.isEmpty()) {
                 u.setPassword(encoder.encode(password));
+                u.setDebeCambiarPassword(true);
                 u.setIntentosFallidos(0);
                 u.setBloqueadoHasta(null);
             }
