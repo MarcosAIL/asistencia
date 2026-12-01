@@ -1,83 +1,49 @@
-<div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden" [class.min-h-screen]="!puedeConfigurar">
-  <div class="px-4 sm:px-6 py-5 border-b border-gray-100 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-gray-50/50">
-    <div>
-      <h3 class="text-lg font-bold text-gray-900">Kiosco de Marcación: QR Dinámico</h3>
-      <p class="text-sm text-gray-500 mt-1">Muestra este código en la entrada de la sede. Se renueva solo y funciona también sin internet.</p>
-    </div>
-    <div class="flex items-center gap-3">
-      <select *ngIf="puedeConfigurar" [(ngModel)]="selectedSedeId" (ngModelChange)="onSedeChange()" [disabled]="cargando"
-              class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-0 flex-1 sm:flex-none sm:min-w-[14rem]">
-        <option [ngValue]="null">{{ config ? 'Desactivar este kiosco' : 'Selecciona una sede...' }}</option>
-        <option *ngFor="let sede of sedes" [ngValue]="sede.id">{{ sede.nombre }}</option>
+<div class="max-w-3xl mx-auto">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">QR de la Sede</h1>
+    <p class="text-sm text-gray-500 mt-1">
+      Respaldo para cuando no hay internet: imprime el QR y pégalo en la sede. Con internet, los trabajadores marcan
+      con el botón <strong>Marcar asistencia</strong> y su ubicación GPS, sin escanear nada.
+    </p>
+  </div>
+
+  <div *ngIf="error" class="mb-4 p-3 rounded-lg text-sm bg-red-50 text-red-700">{{ error }}</div>
+
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
+    <label class="block text-sm font-medium text-gray-700 mb-2" for="sede-qr">Sede</label>
+    <div class="flex flex-col sm:flex-row gap-3">
+      <select id="sede-qr" [(ngModel)]="selectedSedeId" (ngModelChange)="qr = null; qrDataUrl = ''"
+              class="flex-1 rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
+        <option [ngValue]="null" disabled>Selecciona una sede</option>
+        <option *ngFor="let s of sedes" [ngValue]="s.id">{{ s.nombre }}</option>
       </select>
-      <button (click)="pantallaCompleta()" [disabled]="!qrDataUrl"
-              class="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium py-2 px-4 rounded-lg shadow-sm transition-colors flex items-center whitespace-nowrap">
-        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"></path></svg>
-        Pantalla completa
+      <button type="button" (click)="verQr()" [disabled]="!selectedSedeId || cargando"
+              class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:bg-gray-400">
+        {{ cargando ? 'Cargando...' : 'Ver QR' }}
       </button>
     </div>
-  </div>
 
-  <div *ngIf="error" class="p-4 bg-red-50 text-red-600 text-sm border-b border-red-100">
-    {{ error }}
-  </div>
+    <div *ngIf="qr && qrDataUrl" class="mt-6 flex flex-col items-center text-center">
+      <h2 class="text-xl font-bold text-gray-900">{{ qr.sede }}</h2>
+      <img [src]="qrDataUrl" alt="QR de marcación sin internet" class="mt-3 w-64 h-64 sm:w-80 sm:h-80 border border-gray-200 rounded-lg">
+      <p class="mt-2 text-xs text-gray-500" *ngIf="qr.actualizadoEn">Generado el {{ qr.actualizadoEn | date:'dd/MM/yyyy HH:mm' }}</p>
 
-  <div *ngIf="relojDesfasado" class="p-4 bg-amber-50 text-amber-800 text-sm border-b border-amber-100">
-    El reloj de este equipo está {{ desfaseMinutos > 0 ? 'atrasado' : 'adelantado' }} {{ desfaseMinutos > 0 ? desfaseMinutos : -desfaseMinutos }} min.
-    El QR ya usa la hora corregida, pero conviene ajustar la hora del equipo.
-  </div>
-
-  <div *ngIf="puedeConfigurar && config" class="px-6 py-3 bg-blue-50 text-blue-800 text-sm border-b border-blue-100">
-    Este equipo ya está activado como kiosco de <span class="font-semibold">{{ nombreSede }}</span>.
-    En la sede, abre <span class="font-mono font-semibold">{{ urlKiosco }}</span> e instala la app: el código se seguirá generando sin internet y sin iniciar sesión.
-  </div>
-
-  <div #pantalla class="bg-white flex flex-col items-center justify-center p-4 sm:p-8 min-h-[32rem]">
-    <div *ngIf="!config && !cargando" class="text-center text-gray-500 max-w-md">
-      <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2z"></path></svg>
-      <ng-container *ngIf="puedeConfigurar">
-        Selecciona la sede para activar este equipo como su kiosco. Se necesita internet solo esta vez.
-      </ng-container>
-      <ng-container *ngIf="!puedeConfigurar">
-        Este equipo no está activado como kiosco. Un administrador o supervisor debe ingresar al panel,
-        abrir <span class="font-semibold">Kiosco QR de Marcación</span> y elegir la sede (con internet).
-      </ng-container>
-    </div>
-
-    <div *ngIf="cargando" class="text-center text-gray-500">
-      <svg class="animate-spin h-8 w-8 text-blue-600 mx-auto mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
-      Activando el kiosco...
-    </div>
-
-    <ng-container *ngIf="config && qrDataUrl && !cargando">
-      <p class="text-2xl font-bold text-gray-900 text-center">{{ nombreSede }}</p>
-      <p class="text-4xl font-mono font-semibold text-slate-700 mt-1 tabular-nums">{{ ahora | date:'HH:mm:ss' }}</p>
-      <span class="mt-2 text-xs font-semibold px-2 py-1 rounded-full"
-            [ngClass]="enLinea ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'">
-        {{ enLinea ? 'Con internet' : 'Sin internet: el código se sigue generando en este equipo' }}
-      </span>
-
-      <img [src]="qrDataUrl" alt="Código QR de marcación de asistencia"
-           class="w-full max-w-xs sm:max-w-sm aspect-square my-6 border-8 border-white rounded-xl shadow-lg ring-1 ring-gray-200">
-
-      <div class="w-full max-w-xs sm:max-w-sm">
-        <div class="flex justify-between text-sm text-gray-500 mb-1">
-          <span>Nuevo código en</span>
-          <span class="font-semibold tabular-nums">{{ segundosRestantes }} s</span>
-        </div>
-        <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
-          <div class="h-full bg-blue-600 transition-all duration-1000 ease-linear"
-               [style.width.%]="(segundosRestantes / segundosRenovacion) * 100"></div>
-        </div>
+      <div class="mt-4 flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+        <button type="button" (click)="imprimir()" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700">Imprimir</button>
+        <a [href]="qrDataUrl" [download]="nombreArchivo" class="px-4 py-2 rounded-lg border border-blue-600 text-blue-700 text-sm font-semibold hover:bg-blue-50">Descargar imagen</a>
+        <button type="button" (click)="actualizarQr()" [disabled]="actualizando"
+                class="px-4 py-2 rounded-lg border border-red-300 text-red-700 text-sm font-semibold hover:bg-red-50 disabled:opacity-50">
+          {{ actualizando ? 'Actualizando...' : 'Actualizar QR' }}
+        </button>
       </div>
 
-      <p class="text-base text-gray-600 mt-6 text-center max-w-md">
-        Abre la app <span class="font-semibold">Asistencia</span> en tu celular, escanea el código y presiona <span class="font-semibold">Registrar</span>.
-        Si no hay señal, tu marcación se guarda en el celular y se envía sola después.
-      </p>
-    </ng-container>
+      <div class="mt-6 text-left text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-1 w-full">
+        <p class="font-semibold text-gray-800">Cómo protege este QR</p>
+        <p>• Solo se lee con la cámara de la app: no se puede subir una imagen ni escribir el código.</p>
+        <p>• Si el celular tiene GPS (funciona sin internet), debe estar dentro de la sede; si no, se rechaza.</p>
+        <p>• Si la marcación llega sin GPS, o si a esa hora otros compañeros de la sede marcaron con internet, queda una alerta para el supervisor.</p>
+        <p>• <strong>Actualizar QR</strong> invalida los impresos anteriores y sus fotos. Hazlo si sospechas que alguien lo fotografió.</p>
+      </div>
+    </div>
   </div>
 </div>

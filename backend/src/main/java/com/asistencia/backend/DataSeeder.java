@@ -74,7 +74,7 @@ public class DataSeeder implements CommandLineRunner {
 
         // Privilegio del kiosco de QR dinámico (RF11); se crea también en bases de datos ya existentes
         if (privilegioRepository.findByNombre("VER_QR_KIOSCO").isEmpty()) {
-            privilegioRepository.save(new Privilegio("VER_QR_KIOSCO", "Permite mostrar el código QR dinámico de marcación de una sede", "/dashboard/qr-kiosco"));
+            privilegioRepository.save(new Privilegio("VER_QR_KIOSCO", "Permite ver, imprimir y actualizar el QR de respaldo (sin internet) de una sede", "/dashboard/qr-kiosco"));
             System.out.println("Privilegio VER_QR_KIOSCO creado.");
         }
 

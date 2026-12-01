@@ -1,265 +1,103 @@
 import { Sede } from '../../models/dominio';
-import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import QRCode from 'qrcode';
-import { MarcacionService, firmarQrKiosco } from '../../services/marcacion.service';
-import { AuthService } from '../../services/auth.service';
+import { MarcacionService, QrSede } from '../../services/marcacion.service';
+import { ToastService } from '../../services/toast.service';
 import { environment } from '../../../environments/environment';
 
-const CONFIG_STORAGE_KEY = 'kiosco_config';
-const SEDE_ANTERIOR_STORAGE_KEY = 'kiosco_sede_id'; // versión anterior: solo guardaba la sede
-const SEGUNDOS_RENOVACION = 30; // El token vale 75 s en backend; se renueva antes para dejar margen al operario
-const MINUTOS_SINCRONIZAR_RELOJ = 10;
-const DESFASE_AVISO_MS = 60_000;
-
-// Este equipo queda activado como kiosco de una sede: genera el QR por su cuenta, con o sin internet
-interface ConfigKiosco {
-  sedeId: number;
-  sedeNombre: string;
-  clave: string;
-  desfaseMs: number; // hora del servidor - hora de este equipo, medida la última vez que hubo internet
-}
-
-// Capacitor inyecta este objeto cuando la app corre dentro del APK
-type VentanaCapacitor = Window & { Capacitor?: { isNativePlatform?: () => boolean } };
-
+// QR impreso de la sede: respaldo para marcar cuando no hay internet. Se ve, se imprime y se
+// actualiza (al actualizarlo, los impresos anteriores y sus fotos dejan de servir).
 @Component({
   selector: 'app-qr-kiosco',
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './qr-kiosco.component.html'
 })
-export class QrKioscoComponent implements OnInit, OnDestroy {
-  @ViewChild('pantalla') pantalla!: ElementRef<HTMLDivElement>;
-
+export class QrKioscoComponent implements OnInit {
   sedes: Sede[] = [];
   selectedSedeId: number | null = null;
-  config: ConfigKiosco | null = null;
-  puedeConfigurar = false;
-  enLinea = navigator.onLine;
-
+  qr: QrSede | null = null;
   qrDataUrl = '';
-  segundosRestantes = SEGUNDOS_RENOVACION;
-  readonly segundosRenovacion = SEGUNDOS_RENOVACION;
-  ahora = new Date();
-  error = '';
   cargando = false;
-  // Dirección del sitio (en el APK la app vive en el celular: se toma la del servidor)
-  readonly urlKiosco = `${(window as VentanaCapacitor).Capacitor?.isNativePlatform?.()
-    ? new URL(environment.apiUrl).origin
-    : window.location.origin}/kiosco`;
-
-  private timerSegundos?: ReturnType<typeof setInterval>;
-  private timerReloj?: ReturnType<typeof setInterval>;
+  actualizando = false;
+  error = '';
 
   constructor(
     private http: HttpClient,
     private marcacionService: MarcacionService,
-    private authService: AuthService
+    private toast: ToastService
   ) {}
 
-  @HostListener('window:online')
-  alConectarse(): void {
-    this.enLinea = true;
-    this.sincronizarReloj();
-  }
-
-  @HostListener('window:offline')
-  alDesconectarse(): void {
-    this.enLinea = false;
-  }
-
   ngOnInit(): void {
-    this.puedeConfigurar = this.authService.isLoggedIn() && !this.authService.esPersonalOperativo();
-    this.config = this.leerConfig();
-    if (this.config) {
-      this.selectedSedeId = this.config.sedeId;
-      this.iniciar();
-    }
-    this.sincronizarReloj();
-    this.timerReloj = setInterval(() => this.sincronizarReloj(), MINUTOS_SINCRONIZAR_RELOJ * 60_000);
-
-    if (!this.puedeConfigurar) return;
     this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
-      next: (data) => {
-        this.sedes = data;
-        // Kiosco de la versión anterior (sin clave guardada): se activa solo con la sede que tenía
-        const anterior = this.leerSedeAnterior();
-        if (!this.config && anterior && data.some(s => s.id === anterior)) {
-          this.selectedSedeId = anterior;
-          this.activar(anterior);
-        }
-      },
-      error: () => {
-        if (!this.config) this.error = 'No se pudieron cargar las sedes. Revisa la conexión a internet.';
-      }
+      next: (data) => this.sedes = data,
+      error: () => this.error = 'No se pudieron cargar las sedes. Revisa la conexión a internet.'
     });
   }
 
-  ngOnDestroy(): void {
-    this.detener();
-    clearInterval(this.timerReloj);
-  }
-
-  get nombreSede(): string {
-    return this.sedes.find(s => s.id === this.config?.sedeId)?.nombre ?? this.config?.sedeNombre ?? '';
-  }
-
-  get desfaseMinutos(): number {
-    return this.config ? Math.round(this.config.desfaseMs / 60_000) : 0;
-  }
-
-  get relojDesfasado(): boolean {
-    return !!this.config && Math.abs(this.config.desfaseMs) > DESFASE_AVISO_MS;
-  }
-
-  onSedeChange(): void {
-    if (this.selectedSedeId) {
-      this.activar(Number(this.selectedSedeId));
-    } else {
-      this.desactivar();
-    }
-  }
-
-  // Pide al servidor la clave de la sede y la guarda en este equipo (necesita internet una sola vez)
-  activar(sedeId: number): void {
+  verQr(): void {
+    if (!this.selectedSedeId) return;
     this.cargando = true;
     this.error = '';
-    const enviado = Date.now();
-    this.marcacionService.obtenerClaveKiosco(sedeId).subscribe({
-      next: (res) => {
-        const recibido = Date.now();
-        this.config = {
-          sedeId,
-          sedeNombre: this.sedes.find(s => s.id === sedeId)?.nombre ?? '',
-          clave: res.clave,
-          desfaseMs: res.horaServidor - Math.round((enviado + recibido) / 2)
-        };
-        this.guardarConfig();
+    this.marcacionService.qrSede(Number(this.selectedSedeId)).subscribe({
+      next: (qr) => this.mostrar(qr).finally(() => this.cargando = false),
+      error: (err: HttpErrorResponse) => {
         this.cargando = false;
-        this.iniciar();
-      },
-      error: (err) => {
-        this.cargando = false;
-        this.selectedSedeId = this.config?.sedeId ?? null;
-        this.error = err.status === 403
-          ? 'Tu usuario no tiene permiso para activar el kiosco (solo administrador o supervisor).'
-          : 'Se necesita internet para activar este equipo como kiosco de la sede.';
+        this.qr = null;
+        this.error = typeof err.error === 'string' ? err.error : 'No se pudo obtener el QR de la sede.';
       }
     });
   }
 
-  desactivar(): void {
-    if (this.config && !confirm(`¿Dejar de usar este equipo como kiosco de ${this.nombreSede}?`)) {
-      this.selectedSedeId = this.config.sedeId;
+  actualizarQr(): void {
+    if (!this.selectedSedeId || !confirm(
+      'Se generará un QR nuevo para esta sede. Los QR impresos anteriores (y cualquier foto de ellos) dejarán de servir para marcar. '
+      + 'Tendrás que imprimir y pegar el nuevo. ¿Continuar?')) {
       return;
     }
-    this.detener();
-    this.config = null;
-    this.selectedSedeId = null;
-    this.qrDataUrl = '';
-    this.guardarConfig();
-  }
-
-  iniciar(): void {
-    this.detener();
-    if (!this.config) {
-      this.qrDataUrl = '';
-      return;
-    }
-    this.renovarQr();
-    this.timerSegundos = setInterval(() => {
-      this.ahora = new Date(this.horaCorregida());
-      this.segundosRestantes--;
-      if (this.segundosRestantes <= 0) {
-        this.renovarQr();
-      }
-    }, 1000);
-  }
-
-  async renovarQr(): Promise<void> {
-    if (!this.config) return;
-    this.segundosRestantes = SEGUNDOS_RENOVACION;
-    this.ahora = new Date(this.horaCorregida());
-    try {
-      const token = await firmarQrKiosco(this.config.clave, this.config.sedeId, this.horaCorregida());
-      this.qrDataUrl = await QRCode.toDataURL(token, { width: 420, margin: 1, errorCorrectionLevel: 'M' });
-      if (!this.cargando) this.error = '';
-    } catch (e) {
-      this.error = 'No se pudo generar el código QR' + (location.protocol === 'http:' && location.hostname !== 'localhost'
-        ? '. Abre el kiosco con https:// (con http:// el celular no podrá usar la cámara).'
-        : `: ${e instanceof Error ? e.message : e}`);
-    }
-  }
-
-  pantallaCompleta(): void {
-    const el = this.pantalla?.nativeElement;
-    if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else {
-      el.requestFullscreen?.();
-    }
-  }
-
-  // La hora de las marcaciones sin conexión sale de este reloj: se corrige con la del servidor
-  private horaCorregida(): number {
-    return Date.now() + (this.config?.desfaseMs ?? 0);
-  }
-
-  private sincronizarReloj(): void {
-    if (!this.config || !navigator.onLine) return;
-    const enviado = Date.now();
-    this.marcacionService.horaServidor().subscribe({
-      next: (res) => {
-        if (!this.config) return;
-        const recibido = Date.now();
-        this.config.desfaseMs = res.horaServidor - Math.round((enviado + recibido) / 2);
-        this.guardarConfig();
+    this.actualizando = true;
+    this.marcacionService.actualizarQrSede(Number(this.selectedSedeId)).subscribe({
+      next: (qr) => {
+        this.mostrar(qr).finally(() => this.actualizando = false);
+        this.toast.exito('QR actualizado. Imprímelo y reemplaza el anterior.');
       },
-      error: () => {
-        // Sin conexión: se mantiene el último desfase medido
+      error: (err: HttpErrorResponse) => {
+        this.actualizando = false;
+        this.toast.error(typeof err.error === 'string' ? err.error : 'No se pudo actualizar el QR.');
       }
     });
   }
 
-  private detener(): void {
-    if (this.timerSegundos) {
-      clearInterval(this.timerSegundos);
-      this.timerSegundos = undefined;
-    }
+  private async mostrar(qr: QrSede): Promise<void> {
+    this.qr = qr;
+    this.qrDataUrl = await QRCode.toDataURL(qr.contenido, { width: 600, margin: 2, errorCorrectionLevel: 'M' });
   }
 
-  private leerConfig(): ConfigKiosco | null {
-    try {
-      const valor = localStorage.getItem(CONFIG_STORAGE_KEY);
-      return valor ? JSON.parse(valor) : null;
-    } catch {
-      return null;
+  imprimir(): void {
+    if (!this.qr || !this.qrDataUrl) return;
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
+      this.toast.aviso('El navegador bloqueó la ventana de impresión. Usa "Descargar imagen" e imprímela.');
+      return;
     }
+    const sede = this.escapar(this.qr.sede);
+    ventana.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR ${sede}</title>
+      <style>body{font-family:Arial,sans-serif;text-align:center;margin:40px}img{width:12cm;height:12cm}
+      h1{font-size:28px;margin:0 0 8px}p{font-size:16px;color:#333}</style></head>
+      <body><h1>${sede}</h1><p>Marcación de asistencia <strong>solo cuando no hay internet</strong></p>
+      <img src="${this.qrDataUrl}" alt="QR"><p>Abre la app, toca <strong>Escanear QR de la sede</strong> y apunta la cámara a este código.</p>
+      <script>window.onload=function(){window.print();}</script></body></html>`);
+    ventana.document.close();
   }
 
-  private leerSedeAnterior(): number | null {
-    try {
-      const valor = localStorage.getItem(SEDE_ANTERIOR_STORAGE_KEY);
-      return valor ? Number(valor) : null;
-    } catch {
-      return null;
-    }
+  get nombreArchivo(): string {
+    return `qr-${(this.qr?.sede ?? 'sede').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
   }
 
-  private guardarConfig(): void {
-    try {
-      localStorage.removeItem(SEDE_ANTERIOR_STORAGE_KEY);
-      if (this.config) {
-        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(this.config));
-      } else {
-        localStorage.removeItem(CONFIG_STORAGE_KEY);
-      }
-    } catch {
-      this.error = 'Este navegador no permite guardar la configuración del kiosco (¿modo incógnito?).';
-    }
+  private escapar(texto: string): string {
+    return texto.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   }
 }

@@ -11,7 +11,7 @@ Resultado esperado: `Tests run: 36, Failures: 0`.
 
 | Clase | Casos | Requisito |
 |---|---|---|
-| `MarcacionControllerTest` | 26 | RF11 (QR válido, adulterado, expirado, de prueba, reutilizado, firmado por el kiosco), RF12 (anticipada, tardanza, salida anticipada), RF13 (geocerca, sede sin coordenadas), RF14 (incidencias), validación del área asignada, marcación sin conexión (hora del QR, reenvío, límite de 7 días, desfase, falta automática) |
+| `MarcacionControllerTest` | 30 | Marcación con botón + GPS (geocerca, sede más cercana, sin GPS, sede sin coordenadas), RF12 (anticipada, tardanza, salida anticipada), RF14 (incidencias), área asignada, QR impreso (crear, actualizar, código oculto en el JSON) y marcación sin conexión (hora del escaneo, reloj desfasado, QR inventado/de otra sede/reemplazado, límite de 3 días, GPS fuera de la sede, sin GPS, compañeros con internet, reenvío, falta automática) |
 | `ReglaJardineriaTest` | 5 | RN-03 (solo turno mañana, descanso dominical) |
 | `ExportadorReportesTest` | 5 | RF21 (Excel con números reales y bloqueado contra edición, PDF válido) |
 
@@ -44,30 +44,29 @@ Marca cada casilla al comprobarla.
 - [ ] Botón "Usar en planificación" de una plantilla: abre la pestaña masiva con la plantilla elegida.
 - [ ] Masiva con turno tarde en un área con jardineros: los excluye y los nombra.
 
-### Marcación (RF11–RF14)
-- [ ] Como admin, abrir **Kiosco QR de Marcación**, elegir la sede y ver que el QR se renueva cada 30 s.
+### Marcación (RF12–RF14)
 - [ ] Ingresar como operario: entra directo a `/marcacion`, sin ver el panel administrativo.
-- [ ] Escanear el QR del kiosco de **su** sede dentro del perímetro: entrada registrada (PUNTUAL o TARDANZA).
-- [ ] Escanear el QR de **otra** sede: rechaza "no corresponde a tu área asignada" e incidencia AREA_NO_ASIGNADA.
+- [ ] Con internet, dentro del perímetro de **su** sede, tocar **Marcar asistencia**: entrada registrada (PUNTUAL o TARDANZA), sin escanear nada.
+- [ ] Operario con áreas en dos sedes: queda registrada la sede más cercana a su ubicación.
 - [ ] Operario sin área: rechaza e incidencia SIN_AREA.
 - [ ] Marcar fuera del radio: rechaza e incidencia FUERA_DE_RANGO.
 - [ ] Marcar más de 30 min antes del turno: rechaza (MARCACION_ANTICIPADA).
-- [ ] Reusar un QR viejo (captura de pantalla de hace más de 75 s): rechaza (QR_INVALIDO).
 - [ ] Sede sin latitud ni longitud: rechaza e incidencia SEDE_SIN_GEOCERCA.
-- [ ] Escanear el mismo QR dos veces seguidas (entrada y luego salida antes de que rote): rechaza e incidencia QR_REUTILIZADO.
 - [ ] Marcar salida antes del fin del turno: se registra, pero aparece la incidencia SALIDA_ANTICIPADA.
 - [ ] Marcar salida: registrada. Marcar otra vez: "ya tienes registrada…".
 - [ ] El operario puede cerrar sesión desde la pantalla de marcación.
 
-### App instalable y marcación sin internet
-Necesita el sitio con HTTPS (en el VPS) o `localhost` con el build de producción: el service worker no funciona con `ng serve`.
-- [ ] Activar el kiosco de una sede desde el panel y luego abrir `/kiosco` en ese equipo: muestra el QR sin iniciar sesión.
-- [ ] Desconectar el internet del kiosco: el QR se sigue renovando cada 30 s y aparece "Sin internet".
-- [ ] Instalar la app en el celular del operario (Chrome → Instalar app) e iniciar sesión con señal.
-- [ ] Cerrar la app, activar el modo avión y abrirla de nuevo: abre sin pedir sesión.
-- [ ] En modo avión, escanear el QR y guardar la marcación: aparece en "marcaciones por enviar".
-- [ ] Quitar el modo avión: la marcación se envía sola y en Asistencias sale con la hora del QR y la etiqueta "sin conexión".
-- [ ] Guardar sin señal una entrada y una salida con el mismo QR: la salida se rechaza con QR_REUTILIZADO.
+### QR impreso y marcación sin internet
+- [ ] Como admin, abrir **QR de la Sede (sin internet)**, elegir la sede, **Ver QR** e **Imprimir**.
+- [ ] **Actualizar QR**: pide confirmación y muestra un QR distinto.
+- [ ] Instalar la app en el celular del operario e iniciar sesión con señal.
+- [ ] Cerrar la app, activar el modo avión y abrirla de nuevo: abre sin pedir sesión y muestra **Escanear QR de la sede** (no hay opción de subir imagen ni de escribir el código).
+- [ ] En modo avión, escanear el QR impreso: la marcación aparece en "marcaciones por enviar".
+- [ ] Quitar el modo avión: la marcación se envía sola y en Asistencias sale con la hora del escaneo y la etiqueta "sin conexión".
+- [ ] Escanear un QR impreso **antes** de actualizarlo y enviarlo después: se acepta. Escanear el viejo **después** de actualizarlo: rechaza (QR_INVALIDO).
+- [ ] Escanear sin conexión el QR de **otra** sede: rechaza (AREA_NO_ASIGNADA).
+- [ ] Escanear una foto del QR desde fuera de la sede con el GPS activo: rechaza (FUERA_DE_RANGO).
+- [ ] Marcar sin conexión mientras un compañero de la sede marca con internet: incidencia SIN_CONEXION_CON_RED.
 
 ### Alertas e incidencias (RF15–RF16)
 - [ ] El badge rojo del supervisor muestra el total de incidencias pendientes (se actualiza cada 30 s).
@@ -89,7 +88,7 @@ Necesita el sitio con HTTPS (en el VPS) o `localhost` con el build de producció
 - [ ] Reporte diario exportado a Excel y PDF.
 
 ### Seguridad y roles
-- [ ] El supervisor entra a Personal, Turnos, Asignaciones, Kiosco, Incidencias, Asistencias y Reportes.
+- [ ] El supervisor entra a Personal, Turnos, Asignaciones, QR de la Sede, Incidencias, Asistencias y Reportes.
 - [ ] El supervisor **no** entra a Usuarios del sistema, Roles, Permisos, Sedes ni Áreas.
 - [ ] El operario que escribe `/dashboard/reportes` en la barra termina en `/marcacion`.
 - [ ] La respuesta JSON de `/api/users` no incluye el campo `password`.

@@ -74,7 +74,6 @@ DB_URL=jdbc:mysql://localhost:3306/asistencia_db?useSSL=false&allowPublicKeyRetr
 DB_USERNAME=asistencia
 DB_PASSWORD=<contraseña-segura>
 JWT_SECRET=<64 caracteres hex aleatorios>
-QR_SECRET=<cadena aleatoria larga>
 ADMIN_PASSWORD=<contraseña inicial del usuario admin>
 ARCHIVOS_DIR=/opt/asistencia/archivos
 # Opcional: orígenes extra que pueden llamar a la API (separados por coma).
@@ -141,7 +140,7 @@ server {
     root /var/www/asistencia;
     index index.html;
 
-    # Rutas de Angular (recarga de página en /dashboard/..., /marcacion, /kiosco)
+    # Rutas de Angular (recarga de página en /dashboard/..., /marcacion)
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -175,30 +174,34 @@ sudo certbot --nginx -d asistencia.siggppt.com
 1. Ingresar con `admin` / `ADMIN_PASSWORD` y cambiar la contraseña.
 2. Registrar sedes con sus coordenadas GPS y radio, y luego las áreas.
 3. Registrar el personal y asignarles un área: sin área no pueden marcar.
-4. Activar el kiosco de cada sede (ver sección 8).
+4. Imprimir el QR de respaldo de cada sede (ver sección 8).
 
 ## 8. App instalable y marcación sin internet
 
 El sistema es una app instalable (PWA): se abre desde un ícono en el celular y funciona sin señal.
 
-### Kiosco de la sede (tablet o PC)
+### Marcación con internet (lo normal)
 
-1. **Con internet**, ingresar como administrador o supervisor, abrir **Kiosco QR de Marcación** y elegir la sede. El equipo guarda la clave de esa sede.
-2. En ese mismo equipo abrir `https://asistencia.siggppt.com/kiosco` e instalar la app (menú de Chrome → **Instalar app**). Esa pantalla no necesita sesión.
-3. Desde entonces el QR se genera en el propio equipo, con o sin internet. Cuando hay internet, el kiosco corrige su reloj con la hora del servidor; si está desfasado más de 1 minuto, muestra un aviso.
+El trabajador abre la app, elige **Entrada** o **Salida** y toca **Marcar asistencia**. No escanea nada: el servidor valida que su ubicación GPS esté dentro del radio de su sede.
 
-La clave del kiosco solo sirve para su sede. Si un equipo se pierde, cambiar `QR_SECRET` invalida todas las claves: hay que volver a activar los kioscos.
+### QR impreso de la sede (respaldo sin internet)
 
-### Celular del operario
+1. Como administrador o supervisor, abrir **QR de la Sede (sin internet)**, elegir la sede y tocar **Ver QR**.
+2. **Imprimir** (o **Descargar imagen**) y pegarlo en la sede.
+3. **Actualizar QR** genera uno nuevo: los impresos anteriores y sus fotos dejan de servir. Las marcaciones escaneadas antes de actualizarlo siguen siendo válidas.
 
-1. **Con señal**, abrir `https://asistencia.siggppt.com` en Chrome, iniciar sesión y aceptar **Instalar app** (o menú → **Agregar a la pantalla principal**). Dar permiso de cámara y de ubicación.
-2. Sin señal, el operario abre la app, escanea el QR del kiosco y presiona **Guardar Marcación en el Celular**. El GPS funciona sin datos, aunque tarda más en ubicarse.
-3. Al recuperar la señal, la app envía sola las marcaciones guardadas (también con el botón **Enviar ahora**). Se aceptan hasta 7 días después (`marcacion.sin-conexion.max-dias`).
+### Celular del trabajador sin internet
 
-La hora registrada es la del QR, firmada por el kiosco: el operario no puede cambiarla adelantando o atrasando su celular. Además:
+1. **Con señal**, instalar la app (APK o Chrome → **Instalar app**), iniciar sesión y dar permiso de cámara y de ubicación.
+2. Sin señal (o si el servidor no responde), la app muestra **Escanear QR de la sede**. Solo se lee con la cámara: no se puede subir una imagen ni escribir el código.
+3. La marcación queda guardada en el celular y se envía sola al recuperar la señal (también con **Enviar ahora**). Se acepta hasta 3 días después (`marcacion.sin-conexion.max-dias`).
 
-- si el QR se escaneó mucho después de generarse (por ejemplo, una foto), queda la incidencia `SIN_CONEXION_DESFASE`;
-- si la marcación llega después de que el sistema registró la falta automática, la falta se reemplaza y queda la incidencia `SINCRONIZACION_TARDIA`;
+La hora registrada es la del escaneo, corregida con la diferencia entre el reloj del celular y el del servidor (adelantar o atrasar el celular no la cambia). Restricciones contra fotos del QR:
+
+- el GPS funciona sin internet: si el celular mandó su ubicación y está fuera de la sede, la marcación se rechaza (`FUERA_DE_RANGO`);
+- si llegó sin ubicación GPS, se registra con la incidencia `SIN_CONEXION_SIN_GPS`;
+- si a esa hora otros compañeros de la misma sede marcaron con internet, queda la incidencia `SIN_CONEXION_CON_RED` (en la sede sí había señal);
+- si llega después de la falta automática, la falta se reemplaza y queda la incidencia `SINCRONIZACION_TARDIA`;
 - en **Asistencias** las horas marcadas sin internet llevan la etiqueta "sin conexión".
 
 La sesión del operario dura 24 h. Si vence sin señal, puede seguir marcando: lo guardado se envía cuando vuelva a iniciar sesión con señal.

@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { RouterModule, Router } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
-import { MarcacionService } from '../../services/marcacion.service';
+import { MarcacionService, PREFIJO_QR_SEDE } from '../../services/marcacion.service';
 import {
   EstadoEnvio,
   MarcacionPendiente,
@@ -14,8 +14,16 @@ import {
 } from '../../services/marcaciones-pendientes.service';
 import { Html5Qrcode } from 'html5-qrcode';
 
-const SEGUNDOS_ESPERA_SERVIDOR = 15; // con señal débil, pasado este tiempo la marcación se guarda en el celular
+const SEGUNDOS_ESPERA_SERVIDOR = 15; // con señal débil, pasado este tiempo se pasa al modo sin conexión
+const MINUTOS_ENTRE_MARCACIONES = 5;
 
+/**
+ * Marcación del trabajador.
+ * - Con internet: elige Entrada o Salida y toca "Marcar asistencia"; el servidor valida su ubicación GPS.
+ * - Sin internet: escanea con la cámara el QR impreso de su sede. La marcación queda guardada en el
+ *   celular y se envía sola al recuperar la señal. Solo se acepta la cámara: no hay opción de subir
+ *   una imagen ni de escribir el código.
+ */
 @Component({
   selector: 'app-marcacion',
   standalone: true,
@@ -24,9 +32,7 @@ const SEGUNDOS_ESPERA_SERVIDOR = 15; // con señal débil, pasado este tiempo la
   styleUrls: ['./marcacion.component.css']
 })
 export class MarcacionComponent implements OnInit, OnDestroy {
-  qrToken: string = '';
   tipo: string = 'ENTRADA';
-  horaEscaneo: number | null = null; // reloj del celular al escanear, para la marcación sin conexión
 
   latitud: number | null = null;
   longitud: number | null = null;
@@ -37,13 +43,14 @@ export class MarcacionComponent implements OnInit, OnDestroy {
   isError = false;
   enviando = false; // evita el doble envío mientras la marcación está en curso
 
-  // Marcación sin conexión
+  // Sin conexión: el navegador avisa que no hay red, o el servidor no respondió
   enLinea = navigator.onLine;
+  servidorSinRespuesta = false;
   pendientes: MarcacionPendiente[] = [];
   resultados: ResultadoEnvio[] = [];
   estadoEnvio: EstadoEnvio = 'inactivo';
 
-  // Escáner de Cámara (RF11)
+  // Escáner del QR impreso (solo cámara)
   html5QrCode: Html5Qrcode | null = null;
   isScanning = false;
   cameraError = '';
@@ -58,9 +65,14 @@ export class MarcacionComponent implements OnInit, OnDestroy {
     private router: Router
   ) {}
 
+  get sinConexion(): boolean {
+    return !this.enLinea || this.servidorSinRespuesta;
+  }
+
   @HostListener('window:online')
   alConectarse(): void {
     this.enLinea = true;
+    this.servidorSinRespuesta = false;
   }
 
   @HostListener('window:offline')
@@ -105,8 +117,14 @@ export class MarcacionComponent implements OnInit, OnDestroy {
     this.pendientesService.enviarPendientes();
   }
 
+  // Volver a intentar con internet después de que el servidor no respondió
+  reintentarEnLinea(): void {
+    this.servidorSinRespuesta = false;
+    this.message = '';
+  }
+
   // El GPS del celular funciona sin internet, pero sin datos tarda más en ubicarse:
-  // se sigue la posición todo el tiempo para tenerla lista al escanear.
+  // se sigue la posición todo el tiempo para tenerla lista al marcar.
   obtenerUbicacion(): void {
     if (navigator.geolocation) {
       this.obteniendoUbicacion = true;
@@ -120,9 +138,11 @@ export class MarcacionComponent implements OnInit, OnDestroy {
         },
         () => {
           if (this.ubicacionObtenida) return; // se conserva la última posición conocida
-          this.isError = true;
-          this.message = 'Error obteniendo ubicación. Activa el GPS y da permiso de ubicación a la app.';
           this.obteniendoUbicacion = false;
+          if (!this.sinConexion) {
+            this.isError = true;
+            this.message = 'Error obteniendo ubicación. Activa el GPS y da permiso de ubicación a la app.';
+          }
         },
         { enableHighAccuracy: true, maximumAge: 30_000, timeout: 60_000 }
       );
@@ -132,7 +152,62 @@ export class MarcacionComponent implements OnInit, OnDestroy {
     }
   }
 
+  // Antifraude del dispositivo: una marcación cada 5 minutos
+  private esperaPendiente(): boolean {
+    const ultima = localStorage.getItem('last_mark_time');
+    if (!ultima) return false;
+    const minutos = (Date.now() - parseInt(ultima, 10)) / 60_000;
+    if (minutos >= MINUTOS_ENTRE_MARCACIONES) return false;
+    this.isError = true;
+    this.message = `Por medidas antifraude, debes esperar ${Math.ceil(MINUTOS_ENTRE_MARCACIONES - minutos)} minutos para volver a registrar una asistencia desde este dispositivo.`;
+    return true;
+  }
+
+  // ---------- Con internet: botón + GPS ----------
+
+  marcarAsistencia(): void {
+    if (this.enviando) return;
+    this.message = '';
+    this.isError = false;
+
+    if (!this.ubicacionObtenida || this.latitud === null || this.longitud === null) {
+      this.isError = true;
+      this.message = 'Aún no se obtiene tu ubicación GPS. Activa el GPS y espera unos segundos.';
+      return;
+    }
+    if (this.esperaPendiente()) return;
+
+    this.enviando = true;
+    this.marcacionService.marcar(this.tipo, this.latitud, this.longitud)
+      .pipe(timeout(SEGUNDOS_ESPERA_SERVIDOR * 1000))
+      .subscribe({
+        next: (res) => {
+          this.enviando = false;
+          this.isError = false;
+          this.message = res;
+          localStorage.setItem('last_mark_time', Date.now().toString());
+        },
+        error: (err: HttpErrorResponse) => {
+          this.enviando = false;
+          // Sin respuesta del servidor (señal débil, timeout o servidor caído): se marca con el QR impreso
+          if (!err.status || err.status >= 502) {
+            this.servidorSinRespuesta = true;
+            this.isError = true;
+            this.message = 'No hay conexión con el servidor. Escanea el QR impreso de tu sede para guardar la marcación en el celular.';
+            return;
+          }
+          this.isError = true;
+          this.message = (typeof err.error === 'string' && err.error) || 'Error desconocido al registrar marcación.';
+        }
+      });
+  }
+
+  // ---------- Sin internet: QR impreso de la sede ----------
+
   iniciarEscaner(): void {
+    this.message = '';
+    this.isError = false;
+    if (this.esperaPendiente()) return;
     this.cameraError = '';
     this.isScanning = true;
 
@@ -142,17 +217,8 @@ export class MarcacionComponent implements OnInit, OnDestroy {
         this.html5QrCode = new Html5Qrcode('reader');
         this.html5QrCode.start(
           { facingMode: 'environment' },
-          {
-            fps: 10,
-            qrbox: { width: 250, height: 250 }
-          },
-          (decodedText) => {
-            this.qrToken = decodedText;
-            this.horaEscaneo = Date.now();
-            this.detenerEscaner();
-            this.message = '¡Código QR escaneado con éxito! Presiona Registrar para confirmar.';
-            this.isError = false;
-          },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (texto) => this.alLeerQr(texto),
           () => {
             // Error de frame continuo de escaneo, no es necesario registrar
           }
@@ -165,6 +231,36 @@ export class MarcacionComponent implements OnInit, OnDestroy {
         this.cameraError = 'Error al inicializar cámara: ' + (err instanceof Error ? err.message : String(err));
       }
     }, 200);
+  }
+
+  private alLeerQr(texto: string): void {
+    const horaEscaneo = Date.now();
+    this.detenerEscaner();
+    if (!texto.startsWith(PREFIJO_QR_SEDE)) {
+      this.isError = true;
+      this.message = 'Ese código no es el QR de asistencia de la sede.';
+      return;
+    }
+    try {
+      this.pendientesService.guardar({
+        qrToken: texto,
+        tipo: this.tipo,
+        latitud: this.latitud,
+        longitud: this.longitud,
+        horaEscaneo
+      });
+    } catch {
+      this.isError = true;
+      this.message = 'No se pudo guardar la marcación en el celular. Libera espacio o márcala cuando tengas señal.';
+      return;
+    }
+    localStorage.setItem('last_mark_time', Date.now().toString());
+    const hora = new Date(horaEscaneo).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+    this.isError = false;
+    this.message = `Tu ${this.tipo} de las ${hora} quedó guardada en el celular. Se enviará sola cuando tengas señal; no cierres sesión.`
+      + (this.ubicacionObtenida ? '' : ' Aviso: se guardó sin ubicación GPS y tu supervisor la revisará.');
+    // Si en realidad sí había red, se intenta enviar de inmediato
+    this.pendientesService.enviarPendientes();
   }
 
   detenerEscaner(): void {
@@ -180,92 +276,5 @@ export class MarcacionComponent implements OnInit, OnDestroy {
     } else {
       this.isScanning = false;
     }
-  }
-
-  registrar(): void {
-    if (this.enviando) return;
-    this.message = '';
-    this.isError = false;
-
-    if (!this.ubicacionObtenida || this.latitud === null || this.longitud === null) {
-      this.isError = true;
-      this.message = 'No se puede marcar sin coordenadas GPS válidas.';
-      return;
-    }
-
-    if (!this.qrToken) {
-      this.isError = true;
-      this.message = 'Por favor ingresa o escanea un token QR.';
-      return;
-    }
-
-    // Rate Limiting de Dispositivo (5 minutos)
-    const lastMarkTime = localStorage.getItem('last_mark_time');
-    if (lastMarkTime) {
-      const now = new Date().getTime();
-      const diffMs = now - parseInt(lastMarkTime, 10);
-      const diffMins = diffMs / (1000 * 60);
-
-      if (diffMins < 5) {
-        this.isError = true;
-        this.message = `Por medidas antifraude, debes esperar ${Math.ceil(5 - diffMins)} minutos para volver a registrar una asistencia desde este dispositivo.`;
-        return;
-      }
-    }
-
-    if (!navigator.onLine) {
-      this.guardarSinConexion();
-      return;
-    }
-
-    this.enviando = true;
-    this.marcacionService.marcar(this.qrToken, this.latitud, this.longitud, this.tipo)
-      .pipe(timeout(SEGUNDOS_ESPERA_SERVIDOR * 1000))
-      .subscribe({
-        next: (res) => {
-          this.enviando = false;
-          this.isError = false;
-          this.message = res;
-          this.limpiarEscaneo();
-          localStorage.setItem('last_mark_time', new Date().getTime().toString()); // Guarda huella de tiempo
-        },
-        error: (err: HttpErrorResponse) => {
-          this.enviando = false;
-          // Sin respuesta del servidor (señal débil, timeout o servidor caído): se guarda en el celular
-          if (!err.status || err.status >= 502) {
-            this.guardarSinConexion();
-            return;
-          }
-          this.isError = true;
-          this.message = err.error || 'Error desconocido al registrar marcación.';
-        }
-      });
-  }
-
-  private guardarSinConexion(): void {
-    const horaEscaneo = this.horaEscaneo ?? Date.now();
-    try {
-      this.pendientesService.guardar({
-        qrToken: this.qrToken,
-        tipo: this.tipo,
-        latitud: this.latitud!,
-        longitud: this.longitud!,
-        horaEscaneo
-      });
-    } catch {
-      this.isError = true;
-      this.message = 'No se pudo guardar la marcación en el celular. Libera espacio o márcala cuando tengas señal.';
-      return;
-    }
-    const hora = new Date(horaEscaneo).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-    this.isError = false;
-    this.message = `Sin conexión: tu ${this.tipo} de las ${hora} quedó guardada en el celular. Se enviará sola cuando tengas señal; no cierres sesión.`;
-    this.limpiarEscaneo();
-    localStorage.setItem('last_mark_time', new Date().getTime().toString());
-  }
-
-  private limpiarEscaneo(): void {
-    this.qrToken = ''; // Reset for next scan
-    this.horaEscaneo = null;
   }
 }

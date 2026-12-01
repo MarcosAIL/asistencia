@@ -11,8 +11,8 @@
     <!-- Conexión y marcaciones guardadas en el celular -->
     <div class="mb-4 flex items-center justify-center">
       <span class="text-xs font-semibold px-3 py-1 rounded-full"
-            [ngClass]="enLinea ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'">
-        {{ enLinea ? 'Con conexión' : 'Sin conexión: puedes marcar igual, se enviará después' }}
+            [ngClass]="!sinConexion ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'">
+        {{ !sinConexion ? 'Con conexión' : 'Sin conexión: marca escaneando el QR impreso de tu sede' }}
       </span>
     </div>
 
@@ -32,7 +32,7 @@
       <ul class="mt-2 space-y-1">
         <li *ngFor="let p of pendientes">{{ p.tipo }} · {{ p.horaEscaneo | date:'dd/MM HH:mm' }}</li>
       </ul>
-      <p class="mt-2 text-xs text-blue-800">Se envían solas al recuperar la señal. Hasta 7 días después.</p>
+      <p class="mt-2 text-xs text-blue-800">Se envían solas al recuperar la señal. Hasta 3 días después.</p>
     </div>
 
     <div *ngIf="resultados.length > 0" class="mb-4 p-3 rounded-lg text-xs bg-gray-50 border border-gray-200 space-y-1">
@@ -53,9 +53,8 @@
       {{ cameraError }}
     </div>
 
-    <form (ngSubmit)="registrar()" #f="ngForm" class="space-y-6">
-      
-      <!-- GPS Status -->
+    <div class="space-y-6">
+      <!-- GPS -->
       <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
         <div class="flex items-center">
           <svg class="w-5 h-5 mr-2" [ngClass]="{'text-green-500': ubicacionObtenida, 'text-yellow-500': obteniendoUbicacion, 'text-red-500': !ubicacionObtenida && !obteniendoUbicacion}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
@@ -85,44 +84,33 @@
         </div>
       </div>
 
-      <!-- Escáner QR por Cámara (RF11) -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <label class="block text-sm font-medium text-gray-700">Escaneo de Código QR</label>
-          <button type="button" *ngIf="!isScanning" (click)="iniciarEscaner()"
-                  class="inline-flex items-center px-3 py-1.5 border border-blue-600 text-xs font-semibold rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors shadow-2xs">
-            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-            Abrir Cámara
-          </button>
-          <button type="button" *ngIf="isScanning" (click)="detenerEscaner()"
-                  class="inline-flex items-center px-3 py-1.5 border border-red-300 text-xs font-semibold rounded-lg text-red-700 bg-red-50 hover:bg-red-100 transition-colors">
-            Cerrar Cámara
-          </button>
-        </div>
+      <!-- Con internet: un solo botón, el servidor valida la ubicación -->
+      <button *ngIf="!sinConexion" type="button" (click)="marcarAsistencia()" [disabled]="!ubicacionObtenida || enviando"
+              class="w-full flex justify-center py-4 px-4 rounded-xl shadow-md text-base font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors">
+        {{ enviando ? 'Registrando...' : (ubicacionObtenida ? 'Marcar asistencia' : 'Esperando ubicación GPS...') }}
+      </button>
 
-        <!-- Visor de Cámara -->
-        <div *ngIf="isScanning" class="border border-blue-200 rounded-xl overflow-hidden bg-black p-2 flex flex-col items-center">
+      <!-- Sin internet: escanear el QR impreso de la sede (solo con la cámara) -->
+      <div *ngIf="sinConexion" class="space-y-3">
+        <p class="text-sm text-gray-600">
+          Sin internet no se puede validar tu ubicación con el servidor. Escanea el <strong>QR impreso de tu sede</strong>:
+          la marcación se guarda en el celular y se envía sola cuando vuelva la señal.
+        </p>
+        <button *ngIf="!isScanning" type="button" (click)="iniciarEscaner()"
+                class="w-full flex justify-center items-center py-4 px-4 rounded-xl shadow-md text-base font-bold text-white bg-amber-600 hover:bg-amber-700 transition-colors">
+          <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+          Escanear QR de la sede
+        </button>
+        <div *ngIf="isScanning" class="border border-amber-200 rounded-xl overflow-hidden bg-black p-2 flex flex-col items-center">
           <div id="reader" class="w-full max-w-[320px] aspect-square"></div>
-          <p class="text-xs text-white/80 mt-2 text-center">Apunta la cámara al código QR de la sede</p>
+          <p class="text-xs text-white/80 mt-2 text-center">Apunta la cámara al QR impreso de la sede</p>
+          <button type="button" (click)="detenerEscaner()" class="mt-2 text-xs font-semibold text-red-300 hover:underline">Cerrar cámara</button>
         </div>
-
-        <!-- Token QR input (actualizado por cámara o digitado manualmente) -->
-        <div class="relative rounded-md shadow-sm">
-          <input type="text" name="qrToken" [(ngModel)]="qrToken" required
-                 class="block w-full rounded-lg border-gray-300 pl-4 pr-10 py-3 focus:border-blue-500 focus:ring-blue-500 border bg-gray-50 text-sm font-mono" 
-                 placeholder="Ej. QRTK-99901 o escaneado por cámara">
-          <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none" *ngIf="qrToken">
-            <svg class="h-5 w-5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
-          </div>
-        </div>
+        <button *ngIf="enLinea && servidorSinRespuesta" type="button" (click)="reintentarEnLinea()" class="w-full text-sm text-blue-600 hover:underline">
+          Volver a intentar con internet
+        </button>
       </div>
 
-      <!-- Botón de Envío -->
-      <button type="submit" [disabled]="!ubicacionObtenida || f.invalid || enviando"
-              class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors">
-        {{ enviando ? 'Registrando...' : (enLinea ? 'Confirmar y Registrar Marcación' : 'Guardar Marcación en el Celular') }}
-      </button>
-      
       <div class="text-center mt-4">
         <a *ngIf="!authService.esPersonalOperativo()" routerLink="/dashboard/home" class="text-sm text-blue-600 hover:underline font-medium">Volver al Panel Principal</a>
         <div *ngIf="authService.esPersonalOperativo()" class="flex justify-center gap-6">
@@ -130,6 +118,6 @@
           <button type="button" (click)="cerrarSesion()" class="text-sm text-red-600 hover:underline font-medium">Cerrar sesión</button>
         </div>
       </div>
-    </form>
+    </div>
   </div>
 </div>

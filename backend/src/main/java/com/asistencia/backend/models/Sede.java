@@ -28,4 +28,18 @@ public class Sede {
     private Double latitud;
     private Double longitud;
     private Double radioPermitido; // en metros, ej: 100.0
+
+    // QR impreso de respaldo para marcar sin internet. Nunca se envía en el JSON de la sede:
+    // solo lo ven administradores y supervisores en la pantalla "QR de la sede".
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 64)
+    private String codigoQr;
+
+    // Código anterior: sigue valiendo para las marcaciones escaneadas antes de actualizarlo
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 64)
+    private String codigoQrAnterior;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.LocalDateTime qrActualizadoEn;
 }

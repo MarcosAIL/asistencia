@@ -14,8 +14,8 @@ export interface MarcacionPendiente {
   usuario: string; // solo se envía con la sesión de quien la hizo
   qrToken: string;
   tipo: string;
-  latitud: number;
-  longitud: number;
+  latitud: number | null;  // el GPS funciona sin internet, pero puede no haber ubicado aún
+  longitud: number | null;
   horaEscaneo: number;
 }
 
@@ -74,7 +74,7 @@ export class MarcacionesPendientesService {
       for (const m of mias) {
         try {
           const mensaje = await firstValueFrom(this.marcacionService.marcar(
-            m.qrToken, m.latitud, m.longitud, m.tipo, { horaEscaneo: m.horaEscaneo, horaEnvio: Date.now() })
+            m.tipo, m.latitud, m.longitud, { qrToken: m.qrToken, horaEscaneo: m.horaEscaneo, horaEnvio: Date.now() })
             .pipe(timeout(SEGUNDOS_ESPERA_SERVIDOR * 1000)));
           this.quitar(m.id, { tipo: m.tipo, horaEscaneo: m.horaEscaneo, aceptada: true, mensaje });
         } catch (e) {
