@@ -1,4 +1,4 @@
-import { Area, Categoria, Rol, Usuario } from '../../models/dominio';
+import { Area, Rol, Usuario } from '../../models/dominio';
 import { ToastService } from '../../services/toast.service';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -25,7 +25,6 @@ interface FormTrabajador {
   username: string;
   password: string;
   roles: Rol[];
-  categoria?: { id: number } | null;
   areas?: { id: number }[];
   diaDescanso?: string;
   tipoContrato?: string;
@@ -46,7 +45,6 @@ export class PersonalComponent implements OnInit {
   private readonly toast = inject(ToastService);
   users: Usuario[] = [];
   rolesList: Rol[] = [];
-  categoriasList: Categoria[] = [];
   areasList: Area[] = [];
   loading = true;
   error = '';
@@ -60,21 +58,19 @@ export class PersonalComponent implements OnInit {
     username: '',
     password: '',
     roles: [],
-    categoria: null,
     areas: []
   };
   selectedRoleId: string = '';
-  selectedCategoriaId: string = '';
   selectedAreaIds: number[] = [];
 
   diasSemana = [
     { value: 'LUNES', label: 'Lunes' },
-    { value: 'MARTES', label: 'Martes (típico de volante)' },
+    { value: 'MARTES', label: 'Martes' },
     { value: 'MIERCOLES', label: 'Miércoles' },
     { value: 'JUEVES', label: 'Jueves' },
     { value: 'VIERNES', label: 'Viernes' },
     { value: 'SABADO', label: 'Sábado' },
-    { value: 'DOMINGO', label: 'Domingo (Típico 6x1)' }
+    { value: 'DOMINGO', label: 'Domingo' }
   ];
 
   regimenes = ['ONP', 'INTEGRA', 'PRIMA', 'PROFUTURO', 'HABITAT'];
@@ -92,7 +88,6 @@ export class PersonalComponent implements OnInit {
   ngOnInit(): void {
     this.fetchUsers();
     this.fetchRoles();
-    this.fetchCategorias();
     this.fetchAreas();
   }
 
@@ -171,22 +166,12 @@ export class PersonalComponent implements OnInit {
   fetchRoles(): void {
     this.http.get<Rol[]>(`${environment.apiUrl}/roles`).subscribe({
       next: (data) => {
-        // Filtrar para ocultar roles administrativos
-        this.rolesList = data.filter((r) => r.nombre !== 'ROLE_ADMIN' && r.nombre !== 'ROLE_SUPERVISOR');
+        // El administrador puede registrar supervisores que también trabajan en una sede;
+        // el supervisor solo registra personal operativo
+        this.rolesList = data.filter((r) => r.nombre !== 'ROLE_ADMIN' && (this.esAdmin || r.nombre !== 'ROLE_SUPERVISOR'));
       },
       error: (err) => {
         console.error('Error cargando roles', err);
-      }
-    });
-  }
-
-  fetchCategorias(): void {
-    this.http.get<Categoria[]>(`${environment.apiUrl}/categorias`).subscribe({
-      next: (data) => {
-        this.categoriasList = data;
-      },
-      error: (err) => {
-        console.error('Error cargando categorías', err);
       }
     });
   }
@@ -239,7 +224,6 @@ export class PersonalComponent implements OnInit {
       } else {
         this.selectedRoleId = '';
       }
-      this.selectedCategoriaId = user.categoria ? user.categoria.id.toString() : '';
       this.selectedAreaIds = user.areas ? user.areas.map((a) => a.id) : [];
     } else {
       this.isEditMode = false;
@@ -260,10 +244,14 @@ export class PersonalComponent implements OnInit {
         regimenPensionario: null
       };
       this.selectedRoleId = '';
-      this.selectedCategoriaId = '';
       this.selectedAreaIds = [];
     }
     this.showModal = true;
+  }
+
+  // Un supervisor no edita a otros supervisores: eso es del administrador
+  puedeGestionar(user: Usuario): boolean {
+    return this.esAdmin || !user.roles?.some((r) => r.nombre === 'ROLE_SUPERVISOR' || r.nombre === 'ROLE_ADMIN');
   }
 
   // Cuenta bloqueada por intentos fallidos de login (se desbloquea al guardar el usuario)
@@ -283,13 +271,6 @@ export class PersonalComponent implements OnInit {
       }
     } else {
       this.nuevoUsuario.roles = [];
-    }
-
-    // Vincular Categoría
-    if (this.selectedCategoriaId) {
-      this.nuevoUsuario.categoria = { id: Number(this.selectedCategoriaId) };
-    } else {
-      this.nuevoUsuario.categoria = null;
     }
 
     if (!this.nuevoUsuario.fechaIngreso) this.nuevoUsuario.fechaIngreso = null;

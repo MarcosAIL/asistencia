@@ -23,8 +23,6 @@ public class UserController {
     @Autowired
     UsuarioRepository usuarioRepository;
 
-    @Autowired
-    com.asistencia.backend.repository.CategoriaRepository categoriaRepository;
 
     @Autowired
     com.asistencia.backend.repository.AreaRepository areaRepository;
@@ -74,8 +72,10 @@ public class UserController {
                     .anyMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
                     .toList();
         } else if ("personal".equalsIgnoreCase(tipo)) {
+            // El supervisor también trabaja en una sede: marca, tiene turnos y sale en el tareo.
+            // Solo el administrador queda fuera del personal.
             return allUsers.stream().filter(u -> u.getRoles().stream()
-                    .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
+                    .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN")))
                     .toList();
         }
         
@@ -87,7 +87,7 @@ public class UserController {
     public List<Usuario> getUsersSinArea() {
         return usuarioRepository.findByEliminadoFalse().stream()
                 .filter(u -> u.getRoles().stream()
-                        .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN") || r.getNombre().equals("ROLE_SUPERVISOR")))
+                        .noneMatch(r -> r.getNombre().equals("ROLE_ADMIN")))
                 .filter(u -> u.getAreas() == null || u.getAreas().isEmpty())
                 .toList();
     }
@@ -113,15 +113,7 @@ public class UserController {
         usuario.setDebeCambiarPassword(true);
         usuario.setEliminado(false);
 
-        // Asociar Categoría si fue enviada
-        if (usuario.getCategoria() != null && usuario.getCategoria().getId() != null) {
-            usuario.setCategoria(categoriaRepository.findById(usuario.getCategoria().getId()).orElse(null));
-        }
-
-        // RN-03: el personal de Jardinería descansa siempre los domingos
-        if (ReglaJardineria.esJardinero(usuario)) {
-            usuario.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
-        }
+        usuario.setCategoria(null); // ya no se usa: el puesto lo definen el rol y las áreas de trabajo
 
         // Asociar Áreas si fueron enviadas
         if (usuario.getAreas() != null && !usuario.getAreas().isEmpty()) {
@@ -132,6 +124,11 @@ public class UserController {
                 }
             }
             usuario.setAreas(areasManaged);
+        }
+
+        // RN-03: el personal de Jardinería (por su área de trabajo) descansa siempre los domingos
+        if (ReglaJardineria.esJardinero(usuario)) {
+            usuario.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
         }
 
         usuarioRepository.save(usuario);
@@ -191,17 +188,7 @@ public class UserController {
                 user.setRoles(rolesNuevos);
             }
 
-            // Actualizar Categoría
-            if (updatedUsuario.getCategoria() != null && updatedUsuario.getCategoria().getId() != null) {
-                user.setCategoria(categoriaRepository.findById(updatedUsuario.getCategoria().getId()).orElse(null));
-            } else {
-                user.setCategoria(null);
-            }
-
-            // RN-03: el personal de Jardinería descansa siempre los domingos
-            if (ReglaJardineria.esJardinero(user)) {
-                user.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
-            }
+            user.setCategoria(null); // ya no se usa: el puesto lo definen el rol y las áreas de trabajo
 
             // Actualizar Áreas
             if (updatedUsuario.getAreas() != null) {
@@ -214,6 +201,11 @@ public class UserController {
                 user.setAreas(areasManaged);
             } else {
                 user.getAreas().clear();
+            }
+
+            // RN-03: el personal de Jardinería (por su área de trabajo) descansa siempre los domingos
+            if (ReglaJardineria.esJardinero(user)) {
+                user.setDiaDescanso(ReglaJardineria.DIA_DESCANSO);
             }
 
             usuarioRepository.save(user);

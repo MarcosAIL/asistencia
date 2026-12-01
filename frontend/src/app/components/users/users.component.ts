@@ -80,6 +80,7 @@ export class UsersComponent {
     if (user) {
       this.isEditMode = true;
       this.editingUserId = user.id;
+      this.usuarioOriginal = user;
       this.nuevoUsuario = {
         nombres: user.nombres,
         apellidos: user.apellidos,
@@ -116,6 +117,23 @@ export class UsersComponent {
     return !!user.bloqueadoHasta && new Date(user.bloqueadoHasta).getTime() > Date.now();
   }
 
+  // Usuario que se está editando: sus datos de trabajo (áreas, descanso, contrato...) se gestionan en
+  // Personal y se reenvían tal cual para no borrarlos al guardar desde esta pantalla
+  private usuarioOriginal: Usuario | null = null;
+
+  private datosLaborales(u: Usuario | null): Record<string, unknown> {
+    if (!u) return {};
+    return {
+      diaDescanso: u.diaDescanso ?? null,
+      fechaIngreso: u.fechaIngreso ?? null,
+      tipoContrato: u.tipoContrato ?? null,
+      banco: u.banco ?? null,
+      numeroCuenta: u.numeroCuenta ?? null,
+      regimenPensionario: u.regimenPensionario ?? null,
+      areas: (u.areas ?? []).map((a) => ({ id: a.id }))
+    };
+  }
+
   closeModal(): void {
     this.showModal = false;
   }
@@ -131,7 +149,8 @@ export class UsersComponent {
     }
 
     if (this.isEditMode && this.editingUserId) {
-      this.http.put(`${environment.apiUrl}/users/${this.editingUserId}`, this.nuevoUsuario, { responseType: 'text' }).subscribe({
+      const cuerpo = { ...this.datosLaborales(this.usuarioOriginal), ...this.nuevoUsuario };
+      this.http.put(`${environment.apiUrl}/users/${this.editingUserId}`, cuerpo, { responseType: 'text' }).subscribe({
         next: (msg) => {
           this.closeModal();
           this.fetchUsers();

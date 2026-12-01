@@ -1,6 +1,6 @@
 package com.asistencia.backend.reglas;
 
-import com.asistencia.backend.models.Categoria;
+import com.asistencia.backend.models.Area;
 import com.asistencia.backend.models.Turno;
 import com.asistencia.backend.models.Usuario;
 import org.junit.jupiter.api.Test;
@@ -16,10 +16,13 @@ class ReglaJardineriaTest {
     private static final LocalDate LUNES = LocalDate.of(2026, 10, 26);
     private static final LocalDate DOMINGO = LocalDate.of(2026, 11, 1);
 
-    private Usuario usuario(String categoria) {
+    // Trabajador con un área de trabajo del nombre indicado (null = sin áreas)
+    private Usuario usuario(String area) {
         Usuario u = new Usuario("op1", "x", "Juan", "Pérez", "12345678", null);
-        if (categoria != null) {
-            u.setCategoria(new Categoria(categoria, null));
+        if (area != null) {
+            Area a = new Area();
+            a.setNombre(area);
+            u.getAreas().add(a);
         }
         return u;
     }

@@ -21,20 +21,18 @@ class ImportacionPersonalServiceTest {
 
     private UsuarioRepository usuarios;
     private AreaRepository areas;
-    private CategoriaRepository categorias;
     private RolRepository roles;
     private ImportacionPersonalService servicio;
     private final List<Usuario> bd = new ArrayList<>();
 
     private static final String[] ENC = {"DNI*", "Nombres*", "Apellidos*", "Teléfono", "Usuario", "Contraseña", "Rol",
-            "Categoría", "Sede", "Área", "Día de descanso", "Fecha de ingreso", "Tipo de contrato", "Banco",
+            "Sede", "Área", "Día de descanso", "Fecha de ingreso", "Tipo de contrato", "Banco",
             "N° de cuenta", "Régimen pensionario"};
 
     @BeforeEach
     void setUp() {
         usuarios = mock(UsuarioRepository.class);
         areas = mock(AreaRepository.class);
-        categorias = mock(CategoriaRepository.class);
         roles = mock(RolRepository.class);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(any())).thenAnswer(i -> "hash:" + i.getArgument(0));
@@ -52,14 +50,6 @@ class ImportacionPersonalServiceTest {
         jardin.setSede(sede);
         when(areas.findAll()).thenReturn(List.of(limpieza, jardin));
 
-        Categoria cLimpieza = new Categoria();
-        cLimpieza.setId(1L);
-        cLimpieza.setNombre("Limpieza");
-        Categoria cJardin = new Categoria();
-        cJardin.setId(2L);
-        cJardin.setNombre("Jardinería y Áreas Verdes");
-        when(categorias.findAll()).thenReturn(List.of(cLimpieza, cJardin));
-
         when(roles.findByNombre("ROLE_OPERARIO")).thenReturn(Optional.of(new Rol("ROLE_OPERARIO")));
         when(roles.findByNombre("ROLE_VOLANTE")).thenReturn(Optional.of(new Rol("ROLE_VOLANTE")));
 
@@ -69,7 +59,7 @@ class ImportacionPersonalServiceTest {
         bd.add(admin);
         when(usuarios.findAll()).thenAnswer(i -> new ArrayList<>(bd));
 
-        servicio = new ImportacionPersonalService(usuarios, areas, categorias, roles, encoder);
+        servicio = new ImportacionPersonalService(usuarios, areas, roles, encoder);
     }
 
     private byte[] excel(String[]... filas) throws Exception {
@@ -119,13 +109,12 @@ class ImportacionPersonalServiceTest {
     }
 
     @Test
-    void leeAreaCategoriaYFechaSinImportarTildesNiMayusculas() throws Exception {
-        var res = importar(excel(new String[]{"11111111", "Rosa", "Díaz", null, null, null, "volante", "limpieza",
+    void leeAreaYFechaSinImportarTildesNiMayusculas() throws Exception {
+        var res = importar(excel(new String[]{"11111111", "Rosa", "Díaz", null, null, null, "volante",
                 "sede central", "LIMPIEZA; jardines", "domingo", "15/03/2025", "planilla", "BCP", "1234", "onp"}));
         assertTrue(res.importado(), res.errores().toString());
         Usuario u = guardados().get(0);
         assertEquals(2, u.getAreas().size());
-        assertEquals("Limpieza", u.getCategoria().getNombre());
         assertEquals("2025-03-15", u.getFechaIngreso().toString());
         assertEquals("PLANILLA", u.getTipoContrato());
         assertEquals("ONP", u.getRegimenPensionario());
@@ -134,8 +123,9 @@ class ImportacionPersonalServiceTest {
 
     @Test
     void jardineriaDescansaSiempreElDomingo() throws Exception {
+        // Es de Jardinería por su área de trabajo ("Jardines")
         var res = importar(excel(new String[]{"22222222", "Pedro", "Rojas", null, null, null, null,
-                "Jardinería y Áreas Verdes", null, null, "LUNES"}));
+                "Sede Central", "Jardines", "LUNES"}));
         assertTrue(res.importado(), res.errores().toString());
         assertEquals("DOMINGO", guardados().get(0).getDiaDescanso());
     }
@@ -144,12 +134,12 @@ class ImportacionPersonalServiceTest {
     void siHayUnErrorNoSeGuardaNadaYSeIndicaLaFila() throws Exception {
         var res = importar(excel(
                 new String[]{"33333333", "Bien", "Hecho"},
-                new String[]{"44444444", "Mal", "Hecho", null, null, null, null, "Inexistente"},
+                new String[]{"44444444", "Mal", "Hecho", null, null, null, null, "Sede Central", "Inexistente"},
                 new String[]{"", "Sin", "Dni"}));
         assertFalse(res.importado());
         assertEquals(2, res.errores().size());
         assertEquals(3, res.errores().get(0).fila());   // fila 3 de Excel (2.ª de datos)
-        assertTrue(res.errores().get(0).mensaje().contains("Categoría"));
+        assertTrue(res.errores().get(0).mensaje().contains("Inexistente"), res.errores().get(0).mensaje());
         assertEquals(4, res.errores().get(1).fila());
         verify(usuarios, never()).saveAll(any());
     }
@@ -203,11 +193,10 @@ class ImportacionPersonalServiceTest {
 
     @Test
     void plantillaSeAbreYTieneLasColumnas() throws Exception {
-        when(categorias.count()).thenReturn(2L);
         try (Workbook libro = new XSSFWorkbook(new ByteArrayInputStream(servicio.plantilla()))) {
             Sheet hoja = libro.getSheet("Personal");
             assertEquals("DNI*", hoja.getRow(0).getCell(0).getStringCellValue());
-            assertEquals("Régimen pensionario", hoja.getRow(0).getCell(15).getStringCellValue());
+            assertEquals("Régimen pensionario", hoja.getRow(0).getCell(14).getStringCellValue());
             assertNotNull(libro.getSheet("Instrucciones"));
             assertNotNull(libro.getSheet("Listas"));
         }
@@ -222,7 +211,6 @@ class ImportacionPersonalServiceTest {
         u.setFechaIngreso(java.time.LocalDate.of(2025, 3, 15));
         bd.add(u);
         when(usuarios.findByEliminadoFalse()).thenReturn(new ArrayList<>(bd));
-        when(categorias.count()).thenReturn(2L);
 
         byte[] xlsx = servicio.exportar();
         try (Workbook libro = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {

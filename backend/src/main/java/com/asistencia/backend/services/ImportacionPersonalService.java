@@ -1,12 +1,10 @@
 package com.asistencia.backend.services;
 
 import com.asistencia.backend.models.Area;
-import com.asistencia.backend.models.Categoria;
 import com.asistencia.backend.models.Rol;
 import com.asistencia.backend.models.Usuario;
 import com.asistencia.backend.reglas.ReglaJardineria;
 import com.asistencia.backend.repository.AreaRepository;
-import com.asistencia.backend.repository.CategoriaRepository;
 import com.asistencia.backend.repository.RolRepository;
 import com.asistencia.backend.repository.UsuarioRepository;
 import org.apache.poi.ss.usermodel.*;
@@ -45,12 +43,12 @@ public class ImportacionPersonalService {
 
     // Columnas de la hoja "Personal", en el orden de la plantilla
     private static final String[] COLUMNAS = {
-            "DNI*", "Nombres*", "Apellidos*", "Teléfono", "Usuario", "Contraseña", "Rol", "Categoría", "Sede", "Área",
+            "DNI*", "Nombres*", "Apellidos*", "Teléfono", "Usuario", "Contraseña", "Rol", "Sede", "Área",
             "Día de descanso", "Fecha de ingreso", "Tipo de contrato", "Banco", "N° de cuenta", "Régimen pensionario"
     };
     private static final int C_DNI = 0, C_NOMBRES = 1, C_APELLIDOS = 2, C_TELEFONO = 3, C_USUARIO = 4, C_PASSWORD = 5,
-            C_ROL = 6, C_CATEGORIA = 7, C_SEDE = 8, C_AREA = 9, C_DESCANSO = 10, C_INGRESO = 11, C_CONTRATO = 12,
-            C_BANCO = 13, C_CUENTA = 14, C_REGIMEN = 15;
+            C_ROL = 6, C_SEDE = 7, C_AREA = 8, C_DESCANSO = 9, C_INGRESO = 10, C_CONTRATO = 11,
+            C_BANCO = 12, C_CUENTA = 13, C_REGIMEN = 14;
     // Columnas que deben tratarse como texto (para no perder ceros iniciales ni pasar a notación científica)
     private static final Set<Integer> COLUMNAS_TEXTO = Set.of(C_DNI, C_TELEFONO, C_USUARIO, C_PASSWORD, C_CUENTA);
 
@@ -76,16 +74,14 @@ public class ImportacionPersonalService {
 
     private final UsuarioRepository usuarioRepository;
     private final AreaRepository areaRepository;
-    private final CategoriaRepository categoriaRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder encoder;
 
     public ImportacionPersonalService(UsuarioRepository usuarioRepository, AreaRepository areaRepository,
-                                      CategoriaRepository categoriaRepository, RolRepository rolRepository,
+                                      RolRepository rolRepository,
                                       PasswordEncoder encoder) {
         this.usuarioRepository = usuarioRepository;
         this.areaRepository = areaRepository;
-        this.categoriaRepository = categoriaRepository;
         this.rolRepository = rolRepository;
         this.encoder = encoder;
     }
@@ -137,7 +133,7 @@ public class ImportacionPersonalService {
                 Cell c = encabezado.createCell(i);
                 c.setCellValue(COLUMNAS[i]);
                 c.setCellStyle(estiloEncabezado);
-                hoja.setColumnWidth(i, (i == C_NOMBRES || i == C_APELLIDOS || i == C_AREA || i == C_CATEGORIA ? 26 : 18) * 256);
+                hoja.setColumnWidth(i, (i == C_NOMBRES || i == C_APELLIDOS || i == C_AREA ? 26 : 18) * 256);
                 if (COLUMNAS_TEXTO.contains(i)) {
                     hoja.setDefaultColumnStyle(i, estiloTexto);
                 }
@@ -156,7 +152,6 @@ public class ImportacionPersonalService {
                 // La contraseña nunca se exporta: vacío = no cambiarla
                 texto(r, C_ROL, u.getRoles().stream().map(Rol::getNombre).map(n -> n.replace("ROLE_", ""))
                         .findFirst().orElse(""), null);
-                texto(r, C_CATEGORIA, u.getCategoria() != null ? u.getCategoria().getNombre() : "", null);
                 escribirAreas(r, u);
                 texto(r, C_DESCANSO, u.getDiaDescanso(), null);
                 if (u.getFechaIngreso() != null) {
@@ -211,7 +206,7 @@ public class ImportacionPersonalService {
         Font f = libro.createFont();
         f.setBold(true);
         negrita.setFont(f);
-        String[] titulos = {"Categorías", "Sedes", "Áreas (Sede: Área)", "Roles", "Días de descanso", "Tipos de contrato", "Regímenes"};
+        String[] titulos = {"Sedes", "Áreas (Sede: Área)", "Roles", "Días de descanso", "Tipos de contrato", "Regímenes"};
         Row cab = listas.createRow(0);
         for (int i = 0; i < titulos.length; i++) {
             Cell c = cab.createCell(i);
@@ -219,14 +214,13 @@ public class ImportacionPersonalService {
             c.setCellStyle(negrita);
             listas.setColumnWidth(i, 28 * 256);
         }
-        escribirColumna(listas, 0, categoriaRepository.findAll().stream().map(Categoria::getNombre).sorted().toList());
         List<Area> areas = areaRepository.findAll();
-        escribirColumna(listas, 1, areas.stream().map(a -> a.getSede().getNombre()).distinct().sorted().toList());
-        escribirColumna(listas, 2, areas.stream().map(a -> a.getSede().getNombre() + ": " + a.getNombre()).sorted().toList());
-        escribirColumna(listas, 3, ROLES);
-        escribirColumna(listas, 4, DIAS);
-        escribirColumna(listas, 5, CONTRATOS);
-        escribirColumna(listas, 6, REGIMENES);
+        escribirColumna(listas, 0, areas.stream().map(a -> a.getSede().getNombre()).distinct().sorted().toList());
+        escribirColumna(listas, 1, areas.stream().map(a -> a.getSede().getNombre() + ": " + a.getNombre()).sorted().toList());
+        escribirColumna(listas, 2, ROLES);
+        escribirColumna(listas, 3, DIAS);
+        escribirColumna(listas, 4, CONTRATOS);
+        escribirColumna(listas, 5, REGIMENES);
     }
 
     private static void escribirColumna(Sheet hoja, int columna, List<String> valores) {
@@ -245,10 +239,8 @@ public class ImportacionPersonalService {
         agregarLista(hoja, h, C_DESCANSO, h.createExplicitListConstraint(DIAS.toArray(String[]::new)));
         agregarLista(hoja, h, C_CONTRATO, h.createExplicitListConstraint(CONTRATOS.toArray(String[]::new)));
         agregarLista(hoja, h, C_REGIMEN, h.createExplicitListConstraint(REGIMENES.toArray(String[]::new)));
-        int nCategorias = Math.max(2, (int) categoriaRepository.count() + 1);
-        agregarLista(hoja, h, C_CATEGORIA, h.createFormulaListConstraint(HOJA_LISTAS + "!$A$2:$A$" + nCategorias));
         int nSedes = Math.max(2, (int) areaRepository.findAll().stream().map(a -> a.getSede().getId()).distinct().count() + 1);
-        agregarLista(hoja, h, C_SEDE, h.createFormulaListConstraint(HOJA_LISTAS + "!$B$2:$B$" + nSedes));
+        agregarLista(hoja, h, C_SEDE, h.createFormulaListConstraint(HOJA_LISTAS + "!$A$2:$A$" + nSedes));
     }
 
     private static void agregarLista(Sheet hoja, DataValidationHelper h, int columna, DataValidationConstraint restriccion) {
@@ -286,15 +278,14 @@ public class ImportacionPersonalService {
                 {"Usuario", "Con el que entra al sistema. Si lo dejas vacío se usa el DNI. Sin espacios."},
                 {"Contraseña", "Solo al crear. Mínimo 6 caracteres. Si la dejas vacía, la contraseña inicial es el DNI. Al actualizar, vacío = no cambiarla."},
                 {"Rol", "OPERARIO o VOLANTE. Vacío = OPERARIO (o el que ya tenía)."},
-                {"Categoría", "Debe existir (mira la hoja \"Listas\"). Si es de Jardinería, el descanso será siempre el domingo."},
-                {"Sede y Área", "Deben existir (hoja \"Listas\"). Varias áreas de una misma sede se separan con punto y coma: Limpieza; Jardinería. Si el área está en otra sede escribe Sede: Área."},
+                {"Sede y Área", "Deben existir (hoja \"Listas\"). Varias áreas de una misma sede se separan con punto y coma: Limpieza; Jardinería. Si el área está en otra sede escribe Sede: Área. Si alguna área es de Jardinería, el descanso será siempre el domingo."},
                 {"Día de descanso", "LUNES, MARTES, MIERCOLES, JUEVES, VIERNES, SABADO o DOMINGO."},
                 {"Fecha de ingreso", "Formato dd/mm/aaaa, por ejemplo 15/03/2025."},
                 {"Tipo de contrato", "PLANILLA o RH."},
                 {"Banco, N° de cuenta", "Opcional."},
                 {"Régimen pensionario", "ONP, INTEGRA, PRIMA, PROFUTURO o HABITAT."},
                 {"", ""},
-                {"EJEMPLO", "DNI 45678912 | Nombres Ana María | Apellidos Pérez Ruiz | Rol OPERARIO | Categoría Limpieza | Sede Sede Central | Área Piso 1 | Descanso DOMINGO | Ingreso 15/03/2025 | Contrato PLANILLA | Régimen ONP"}
+                {"EJEMPLO", "DNI 45678912 | Nombres Ana María | Apellidos Pérez Ruiz | Rol OPERARIO | Sede Sede Central | Área Piso 1 | Descanso DOMINGO | Ingreso 15/03/2025 | Contrato PLANILLA | Régimen ONP"}
         };
         int i = 0;
         for (String[] par : lineas) {
@@ -366,8 +357,6 @@ public class ImportacionPersonalService {
             if (u.getDni() != null) porDni.put(u.getDni().toLowerCase(), u);
             if (u.getUsername() != null) porUsuario.put(u.getUsername().toLowerCase(), u);
         }
-        Map<String, Categoria> categorias = new HashMap<>();
-        categoriaRepository.findAll().forEach(c -> categorias.put(norm(c.getNombre()), c));
         List<Area> areas = areaRepository.findAll();
         Rol rolOperario = rolRepository.findByNombre("ROLE_OPERARIO").orElse(null);
         Rol rolVolante = rolRepository.findByNombre("ROLE_VOLANTE").orElse(null);
@@ -449,14 +438,6 @@ public class ImportacionPersonalService {
             } else if (nuevo) {
                 rol = rolOperario;
                 if (rol == null) fallos.add("El rol OPERARIO no existe en el sistema");
-            }
-
-            // Categoría
-            Categoria categoria = null;
-            String catTexto = valor(row, columnas, C_CATEGORIA, fmt);
-            if (!catTexto.isEmpty()) {
-                categoria = categorias.get(norm(catTexto));
-                if (categoria == null) fallos.add("Categoría \"" + catTexto + "\" no existe. Revisa la hoja \"Listas\"");
             }
 
             // Sede y áreas
@@ -557,7 +538,6 @@ public class ImportacionPersonalService {
                 u.setBloqueadoHasta(null);
             }
             if (rol != null) u.setRoles(new HashSet<>(Set.of(rol)));
-            if (categoria != null) u.setCategoria(categoria);
             if (areasFila != null) u.setAreas(areasFila);
             if (!descanso.isEmpty()) u.setDiaDescanso(descanso);
             if (traeFecha) u.setFechaIngreso(ingreso);

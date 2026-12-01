@@ -20,15 +20,16 @@ public final class ReglaJardineria {
     private ReglaJardineria() {
     }
 
-    // Se identifica por el nombre de la categoría (ej. "Jardinería y Áreas Verdes"), sin depender de tildes o mayúsculas
+    // Se identifica por sus áreas de trabajo: alguna se llama "Jardinería", "Jardines"... (sin depender de tildes o mayúsculas)
     public static boolean esJardinero(Usuario usuario) {
-        if (usuario == null || usuario.getCategoria() == null || usuario.getCategoria().getNombre() == null) {
+        if (usuario == null || usuario.getAreas() == null) {
             return false;
         }
-        String nombre = Normalizer.normalize(usuario.getCategoria().getNombre(), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .toLowerCase();
-        return nombre.contains("jardin");
+        return usuario.getAreas().stream().anyMatch(a -> a != null && a.getNombre() != null
+                && Normalizer.normalize(a.getNombre(), Normalizer.Form.NFD)
+                        .replaceAll("\\p{M}", "")
+                        .toLowerCase()
+                        .contains("jardin"));
     }
 
     // Turno de mañana: diurno, termina el mismo día (no nocturno ni de 24 h) y empieza antes del mediodía
