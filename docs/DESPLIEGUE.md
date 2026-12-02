@@ -259,5 +259,15 @@ El sistema guarda solo un respaldo completo de la base de datos cada día a las 
 - Para restaurar: en phpMyAdmin, una base de datos vacía → **Importar** → el archivo `.sql.gz`. Luego reiniciar la aplicación Java.
 - Además, si el cPanel ofrece copias de seguridad automáticas (*Backup*), conviene activarlas.
 
-La estructura de las tablas la mantiene Hibernate (`ddl-auto=update`): al actualizar el sistema agrega las columnas nuevas y **nunca borra tablas, columnas ni datos**. Las columnas que el sistema deja de usar quedan en la base de datos sin molestar (por ejemplo `usuarios.categoria_id`, `usuarios.intentos_fallidos` y la tabla `categorias`).
+La estructura de las tablas la mantiene Hibernate (`ddl-auto=update`): al actualizar el sistema agrega las columnas nuevas y **nunca borra tablas, columnas ni datos**. Lo que el sistema deja de usar queda en la base de datos sin molestar.
+
+### Limpieza de restos de la versión 1 (opcional)
+
+Las bases creadas antes de la versión 2 conservan la tabla `categorias`, las columnas `usuarios.categoria_id` y `usuarios.intentos_fallidos`, y los privilegios `LEER_CATEGORIAS` y `EDITAR_CATEGORIAS`. El sistema funciona igual con ellos; quitarlos solo ordena la base. Por seguridad, **esto lo hace una persona, nunca un proceso automático**:
+
+1. Generar y **descargar** un respaldo (**Seguridad → Respaldos → Generar respaldo ahora → Descargar**).
+2. En phpMyAdmin, entrar a la base del sistema → pestaña **SQL** → pegar el contenido de `docs/limpieza_v2.sql` → **Continuar**.
+3. Las dos consultas del final deben devolver `0`. No hace falta reiniciar la aplicación: Hibernate no vuelve a crear lo que se quitó.
+
+El script se puede ejecutar más de una vez (si algo ya no existe, ese paso no hace nada) y busca la clave foránea por su nombre real en cada base. Se probó en una copia de la base: los datos quedaron intactos y el sistema arrancó y respondió normalmente.
 
