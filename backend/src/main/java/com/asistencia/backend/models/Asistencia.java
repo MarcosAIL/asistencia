@@ -65,9 +65,19 @@ public class Asistencia {
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Area area;
 
-    // Marcaciones hechas sin internet y sincronizadas después (la hora sale del QR firmado por el kiosco)
+    // Marcaciones hechas sin internet (QR impreso de la sede) y sincronizadas después
     private Boolean entradaSinConexion;
     private Boolean salidaSinConexion;
+
+    // Celular con el que se marcó: un mismo celular no puede marcar por dos trabajadores en pocas horas.
+    // No se envía en el JSON (es un identificador técnico del equipo).
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 100)
+    private String dispositivoEntrada;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length = 100)
+    private String dispositivoSalida;
 
     @Column(length = 50)
     private String estado; // PUNTUAL, TARDANZA, FALTA, INCOMPLETO, JUSTIFICADO

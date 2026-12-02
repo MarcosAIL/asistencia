@@ -62,13 +62,13 @@ public class AuthController {
             userAgent = userAgent.substring(0, 250);
         }
 
-        // Cuenta bloqueada por intentos fallidos: ni siquiera se verifica la contraseña
-        java.util.Optional<Long> bloqueo = bloqueoLoginService.minutosRestantes(loginRequest.getUsername());
+        // Este equipo quedó bloqueado para esta cuenta por intentos fallidos: ni siquiera se verifica la contraseña
+        java.util.Optional<Long> bloqueo = bloqueoLoginService.minutosRestantes(loginRequest.getUsername(), ip);
         if (bloqueo.isPresent()) {
             auditoriaAccesoRepository.save(new AuditoriaAcceso(
-                    loginRequest.getUsername(), ip, LocalDateTime.now(), false, "Intento con cuenta bloqueada", userAgent));
+                    loginRequest.getUsername(), ip, LocalDateTime.now(), false, "Intento desde un equipo bloqueado", userAgent));
             return ResponseEntity.status(423).body(new MessageResponse(
-                    "Cuenta bloqueada por varios intentos fallidos. Intente de nuevo en " + bloqueo.get()
+                    "Demasiados intentos fallidos desde este equipo. Intente de nuevo en " + bloqueo.get()
                             + " minuto(s) o pida al administrador que la desbloquee."));
         }
 
@@ -84,7 +84,7 @@ public class AuthController {
                     .map(item -> item.getAuthority())
                     .collect(Collectors.toList());
 
-            bloqueoLoginService.registrarExito(loginRequest.getUsername());
+            bloqueoLoginService.registrarExito(loginRequest.getUsername(), ip);
 
             // RF19: Auditoría de acceso exitoso
             auditoriaAccesoRepository.save(new AuditoriaAcceso(
@@ -98,14 +98,14 @@ public class AuthController {
                     cambioPasswordService.debeCambiarAlIngresar(userDetails.getUsername(), loginRequest.getPassword())));
         } catch (AuthenticationException e) {
             // RF19: Auditoría de fallo de autenticación
-            boolean bloqueada = bloqueoLoginService.registrarFallo(loginRequest.getUsername());
+            boolean bloqueada = bloqueoLoginService.registrarFallo(loginRequest.getUsername(), ip);
             auditoriaAccesoRepository.save(new AuditoriaAcceso(
                     loginRequest.getUsername(), ip, LocalDateTime.now(), false,
-                    bloqueada ? "Fallo de credenciales: cuenta bloqueada temporalmente" : "Fallo de credenciales o usuario inválido",
+                    bloqueada ? "Fallo de credenciales: equipo bloqueado temporalmente para esta cuenta" : "Fallo de credenciales o usuario inválido",
                     userAgent));
             if (bloqueada) {
                 return ResponseEntity.status(423).body(new MessageResponse(
-                        "Demasiados intentos fallidos. La cuenta quedó bloqueada por "
+                        "Demasiados intentos fallidos. Desde este equipo no podrá intentar de nuevo durante "
                                 + bloqueoLoginService.getMinutosBloqueo() + " minutos."));
             }
             return ResponseEntity.status(401).body(new MessageResponse("Error: Credenciales incorrectas o usuario no autorizado."));
@@ -115,14 +115,19 @@ public class AuthController {
     // Cambio de contraseña del propio usuario (obligatorio en el primer ingreso)
     @PostMapping("/cambiar-password")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> cambiarPassword(@Valid @RequestBody CambioPasswordRequest cambio, Authentication authentication) {
+    public ResponseEntity<?> cambiarPassword(@Valid @RequestBody CambioPasswordRequest cambio, Authentication authentication,
+                                             HttpServletRequest request) {
         UserDetailsImpl usuario = (UserDetailsImpl) authentication.getPrincipal();
         try {
             cambioPasswordService.cambiar(usuario.getId(), cambio.getPasswordActual(), cambio.getPasswordNueva());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         }
-        return ResponseEntity.ok(new MessageResponse("Contraseña actualizada correctamente."));
+        // El cambio cierra todas las sesiones abiertas (otros celulares o PCs). Este equipo recibe un token
+        // nuevo, con la misma duración que tenía, para seguir trabajando sin volver a ingresar.
+        String tokenActual = request.getHeader("Authorization").substring(7);
+        String tokenNuevo = jwtUtils.generarToken(usuario.getUsername(), jwtUtils.esSesionRecordada(tokenActual));
+        return ResponseEntity.ok(java.util.Map.of("message", "Contraseña actualizada correctamente.", "token", tokenNuevo));
     }
 
     // RF19: Endpoint para consulta de auditoría de accesos

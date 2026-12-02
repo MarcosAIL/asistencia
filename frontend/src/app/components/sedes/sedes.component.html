@@ -53,6 +53,7 @@
               <svg class="w-3 h-3 mr-1 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
               Radio: {{ sede.radioPermitido || 100 }}m
             </span>
+            <div class="text-[11px] text-gray-500 mt-1">Tolerancia de tardanza: {{ sede.toleranciaMinutos || 0 }} min</div>
             <span *ngIf="!sede.latitud || !sede.longitud" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
               Sin GPS
             </span>
@@ -153,6 +154,12 @@
               <label class="block text-xs font-medium text-slate-700 mb-1">Radio Permitido (metros)</label>
               <input type="number" name="radioPermitido" [(ngModel)]="nuevaSede.radioPermitido" placeholder="Ej: 100"
                      class="appearance-none rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Tolerancia de tardanza (minutos)</label>
+              <input type="number" name="toleranciaMinutos" [(ngModel)]="nuevaSede.toleranciaMinutos" min="0" max="60" placeholder="Ej: 10"
+                     class="appearance-none rounded-lg block w-full px-3 py-2 border border-gray-300 placeholder-gray-400 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+              <p class="mt-1 text-[11px] text-slate-500">Hasta estos minutos después del inicio del turno la entrada cuenta como puntual.</p>
             </div>
           </div>
         </div>

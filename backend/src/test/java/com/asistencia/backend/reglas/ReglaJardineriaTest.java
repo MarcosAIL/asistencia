@@ -68,7 +68,7 @@ class ReglaJardineriaTest {
     }
 
     @Test
-    void otrasCategoriasNoSeVenAfectadas() {
+    void otrasAreasNoSeVenAfectadas() {
         Usuario limpieza = usuario("Limpieza Hospitalaria");
         assertNull(ReglaJardineria.validarAsignacion(limpieza, noche, DOMINGO));
         assertNull(ReglaJardineria.validarAsignacion(limpieza, tarde, LUNES));

@@ -23,6 +23,7 @@ public class UserDetailsImpl implements UserDetails {
     private Boolean activo;
     private List<String> urlsPermitidas;
     private boolean debeCambiarPassword;
+    private java.time.LocalDateTime passwordCambiadoEn;
 
     public UserDetailsImpl(Long id, String username, String password, Boolean activo,
                            Collection<? extends GrantedAuthority> authorities, List<String> urlsPermitidas,
@@ -48,7 +49,7 @@ public class UserDetailsImpl implements UserDetails {
                 .distinct()
                 .collect(Collectors.toList());
 
-        return new UserDetailsImpl(
+        UserDetailsImpl detalle = new UserDetailsImpl(
                 usuario.getId(),
                 usuario.getUsername(),
                 usuario.getPassword(),
@@ -56,6 +57,12 @@ public class UserDetailsImpl implements UserDetails {
                 authorities,
                 urlsPermitidas,
                 Boolean.TRUE.equals(usuario.getDebeCambiarPassword()));
+        detalle.passwordCambiadoEn = usuario.getPasswordCambiadoEn();
+        return detalle;
+    }
+
+    public java.time.LocalDateTime getPasswordCambiadoEn() {
+        return passwordCambiadoEn;
     }
 
     public boolean isDebeCambiarPassword() {

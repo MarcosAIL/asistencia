@@ -11,12 +11,12 @@ import { environment } from '../../../environments/environment';
 // QR impreso de la sede: respaldo para marcar cuando no hay internet. Se ve, se imprime y se
 // actualiza (al actualizarlo, los impresos anteriores y sus fotos dejan de servir).
 @Component({
-  selector: 'app-qr-kiosco',
+  selector: 'app-qr-sede',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './qr-kiosco.component.html'
+  templateUrl: './qr-sede.component.html'
 })
-export class QrKioscoComponent implements OnInit {
+export class QrSedeComponent implements OnInit {
   sedes: Sede[] = [];
   selectedSedeId: number | null = null;
   qr: QrSede | null = null;
@@ -24,6 +24,9 @@ export class QrKioscoComponent implements OnInit {
   cargando = false;
   actualizando = false;
   error = '';
+  // Tolerancia de tardanza de la sede elegida (la decide el supervisor de cada sede)
+  tolerancia: number | null = null;
+  guardandoTolerancia = false;
 
   constructor(
     private http: HttpClient,
@@ -35,6 +38,33 @@ export class QrKioscoComponent implements OnInit {
     this.http.get<Sede[]>(`${environment.apiUrl}/sedes`).subscribe({
       next: (data) => this.sedes = data,
       error: () => this.error = 'No se pudieron cargar las sedes. Revisa la conexión a internet.'
+    });
+  }
+
+  alCambiarSede(): void {
+    this.qr = null;
+    this.qrDataUrl = '';
+    this.tolerancia = this.sedes.find(s => s.id === Number(this.selectedSedeId))?.toleranciaMinutos ?? 0;
+  }
+
+  guardarTolerancia(): void {
+    const minutos = Number(this.tolerancia);
+    if (!this.selectedSedeId || !Number.isInteger(minutos) || minutos < 0 || minutos > 60) {
+      this.toast.error('La tolerancia debe ser un número entero entre 0 y 60 minutos.');
+      return;
+    }
+    this.guardandoTolerancia = true;
+    this.http.put(`${environment.apiUrl}/sedes/${this.selectedSedeId}/tolerancia`, { minutos }, { responseType: 'text' }).subscribe({
+      next: (msg) => {
+        this.guardandoTolerancia = false;
+        const sede = this.sedes.find(s => s.id === Number(this.selectedSedeId));
+        if (sede) sede.toleranciaMinutos = minutos;
+        this.toast.exito(msg);
+      },
+      error: (err) => {
+        this.guardandoTolerancia = false;
+        this.toast.errorHttp(err, 'No se pudo guardar la tolerancia.');
+      }
     });
   }
 

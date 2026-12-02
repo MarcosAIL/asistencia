@@ -16,7 +16,8 @@ import { MarcacionComponent } from './components/marcacion/marcacion.component';
 import { IncidenciasComponent } from './components/incidencias/incidencias.component';
 import { AsistenciasManualesComponent } from './components/asistencias-manuales/asistencias-manuales.component';
 import { ReportesComponent } from './components/reportes/reportes.component';
-import { QrKioscoComponent } from './components/qr-kiosco/qr-kiosco.component';
+import { QrSedeComponent } from './components/qr-sede/qr-sede.component';
+import { RespaldosComponent } from './components/respaldos/respaldos.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -36,7 +37,9 @@ export const routes: Routes = [
       { path: 'incidencias', component: IncidenciasComponent, canActivate: [authGuard] },
       { path: 'asistencias-manuales', component: AsistenciasManualesComponent, canActivate: [authGuard] },
       { path: 'reportes', component: ReportesComponent, canActivate: [authGuard] },
-      { path: 'qr-kiosco', component: QrKioscoComponent, canActivate: [authGuard] },
+      { path: 'qr-sede', component: QrSedeComponent, canActivate: [authGuard] },
+      { path: 'qr-kiosco', redirectTo: 'qr-sede' }, // dirección anterior
+      { path: 'respaldos', component: RespaldosComponent, canActivate: [authGuard] },
       { path: 'seguridad/roles', component: RolesComponent, canActivate: [authGuard] },
       { path: 'seguridad/permisos', component: PermisosComponent, canActivate: [authGuard] },
       { path: '', redirectTo: 'home', pathMatch: 'full' }

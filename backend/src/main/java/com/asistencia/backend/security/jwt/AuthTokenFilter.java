@@ -17,6 +17,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 public class AuthTokenFilter extends OncePerRequestFilter {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AuthTokenFilter.class);
+
     @Autowired
     private JwtUtils jwtUtils;
 
@@ -32,8 +34,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 String username = jwtUtils.getUserNameFromJwtToken(jwt);
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                // Un usuario desactivado pierde el acceso de inmediato, aunque su token aún no haya expirado
-                if (!userDetails.isEnabled()) {
+                // Un usuario desactivado, o cuya contraseña cambió después de emitirse el token, pierde el acceso
+                // de inmediato aunque el token aún no haya expirado
+                if (!userDetails.isEnabled() || tokenAnteriorAlCambioDePassword(userDetails, jwt)) {
                     filterChain.doFilter(request, response);
                     return;
                 }
@@ -57,10 +60,19 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         } catch (Exception e) {
-            System.err.println("Cannot set user authentication: " + e);
+            log.warn("No se pudo autenticar la petición: {}", e.getMessage());
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    // El token guarda la hora en segundos: se compara con el cambio de contraseña truncado a segundos,
+    // así el token nuevo que se entrega al cambiarla (emitido en ese mismo segundo) sigue valiendo
+    private boolean tokenAnteriorAlCambioDePassword(UserDetails userDetails, String jwt) {
+        if (!(userDetails instanceof UserDetailsImpl detalle) || detalle.getPasswordCambiadoEn() == null) return false;
+        java.time.Instant cambio = detalle.getPasswordCambiadoEn().atZone(java.time.ZoneId.systemDefault())
+                .toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        return jwtUtils.emitidoEn(jwt).isBefore(cambio);
     }
 
     private String parseJwt(HttpServletRequest request) {

@@ -13,6 +13,7 @@ export interface Sede {
   latitud?: number | null;
   longitud?: number | null;
   radioPermitido?: number | null;
+  toleranciaMinutos?: number | null; // minutos de tolerancia de tardanza de la sede
 }
 
 export interface Privilegio {
@@ -26,12 +27,6 @@ export interface Rol {
   id: number;
   nombre: string;
   privilegios?: Privilegio[];
-}
-
-export interface Categoria {
-  id: number;
-  nombre: string;
-  descripcion?: string | null;
 }
 
 export interface Turno {
@@ -56,7 +51,6 @@ export interface Usuario {
   diaDescanso?: string | null;
   roles: Rol[];
   areas?: Area[];
-  categoria?: Categoria | null;
   fechaIngreso?: string | null;
   tipoContrato?: TipoContrato | null;
   banco?: string | null;

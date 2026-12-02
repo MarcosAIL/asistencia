@@ -365,11 +365,14 @@ public class ReporteService {
         return LocalDateTime.of(asig.getFecha(), asig.getTurno().getHoraInicio()).plusMinutes(asig.getTurno().duracionMinutos());
     }
 
-    // Turno nocturno: una entrada pasada la medianoche (ej. 00:30 para turno de 19:00) es tardanza del día anterior
+    // Minutos de tardanza desde el inicio del turno. Dentro de la tolerancia de la sede cuenta como puntual (0);
+    // pasada la tolerancia se cuentan todos los minutos. Turno nocturno: una entrada pasada la medianoche
+    // (ej. 00:30 para turno de 19:00) es tardanza del día anterior.
     static long minutosTarde(Turno turno, Asistencia a) {
         long diff = ChronoUnit.MINUTES.between(turno.getHoraInicio(), a.getHoraEntrada());
         if (diff < -12 * 60) diff += 24 * 60;
-        return Math.max(diff, 0);
+        int tolerancia = a.getSede() != null ? a.getSede().toleranciaEfectiva() : 0;
+        return diff > tolerancia ? diff : 0;
     }
 
     static long minutosTrabajados(Asistencia a, long minutosTurno) {

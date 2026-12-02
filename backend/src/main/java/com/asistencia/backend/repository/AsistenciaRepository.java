@@ -42,6 +42,16 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
 
     List<Asistencia> findByFecha(LocalDate fecha);
 
+    // Marcaciones recientes hechas desde un celular por otros trabajadores (regla: un celular, un trabajador)
+    @Query("""
+            SELECT a FROM Asistencia a
+            WHERE a.fecha >= :desde AND a.usuario <> :usuario
+              AND (a.dispositivoEntrada = :dispositivo OR a.dispositivoSalida = :dispositivo)
+            """)
+    List<Asistencia> marcadasConDispositivoPorOtros(@Param("dispositivo") String dispositivo,
+                                                    @Param("usuario") Usuario usuario,
+                                                    @Param("desde") LocalDate desde);
+
     // Listado paginado de la pantalla de Control Manual, con filtros resueltos en la base de datos
     @Query("""
             SELECT a FROM Asistencia a JOIN a.usuario u

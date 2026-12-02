@@ -68,10 +68,8 @@ public class Usuario {
     @Column(length = 40)
     private String regimenPensionario; // ONP, INTEGRA, PRIMA, PROFUTURO, HABITAT
 
-    // Bloqueo de login tras varios intentos fallidos seguidos (se reinicia al entrar bien o al editar el usuario)
-    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
-    private Integer intentosFallidos = 0;
-
+    // Último bloqueo de login por contraseñas malas (solo informativo: el bloqueo real es por equipo, ver
+    // BloqueoLoginService). Se limpia al editar al usuario.
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private java.time.LocalDateTime bloqueadoHasta;
 
@@ -79,6 +77,10 @@ public class Usuario {
     // el trabajador debe cambiarla antes de usar el sistema
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private Boolean debeCambiarPassword = false;
+
+    // Último cambio de contraseña: los tokens emitidos antes dejan de valer (cierra las sesiones abiertas)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.LocalDateTime passwordCambiadoEn;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "usuario_roles",
@@ -92,10 +94,6 @@ public class Usuario {
             inverseJoinColumns = @JoinColumn(name = "area_id"))
     private Set<Area> areas = new HashSet<>();
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "categoria_id")
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-    private Categoria categoria;
 
     public Usuario(String username, String password, String nombres, String apellidos, String dni, String telefono) {
         this.username = username;

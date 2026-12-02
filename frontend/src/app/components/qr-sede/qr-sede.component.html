@@ -12,7 +12,7 @@
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
     <label class="block text-sm font-medium text-gray-700 mb-2" for="sede-qr">Sede</label>
     <div class="flex flex-col sm:flex-row gap-3">
-      <select id="sede-qr" [(ngModel)]="selectedSedeId" (ngModelChange)="qr = null; qrDataUrl = ''"
+      <select id="sede-qr" [(ngModel)]="selectedSedeId" (ngModelChange)="alCambiarSede()"
               class="flex-1 rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
         <option [ngValue]="null" disabled>Selecciona una sede</option>
         <option *ngFor="let s of sedes" [ngValue]="s.id">{{ s.nombre }}</option>
@@ -20,6 +20,19 @@
       <button type="button" (click)="verQr()" [disabled]="!selectedSedeId || cargando"
               class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 disabled:bg-gray-400">
         {{ cargando ? 'Cargando...' : 'Ver QR' }}
+      </button>
+    </div>
+
+    <div *ngIf="selectedSedeId" class="mt-4 p-3 rounded-lg bg-gray-50 border border-gray-200 flex flex-col sm:flex-row sm:items-end gap-3">
+      <div class="flex-1">
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="tolerancia">Tolerancia de tardanza (minutos)</label>
+        <input id="tolerancia" type="number" min="0" max="60" [(ngModel)]="tolerancia"
+               class="w-full sm:w-40 rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
+        <p class="mt-1 text-xs text-gray-500">Hasta estos minutos después del inicio del turno, la entrada en esta sede cuenta como puntual.</p>
+      </div>
+      <button type="button" (click)="guardarTolerancia()" [disabled]="guardandoTolerancia"
+              class="px-4 py-2 rounded-lg border border-blue-600 text-blue-700 text-sm font-semibold hover:bg-blue-50 disabled:opacity-50">
+        {{ guardandoTolerancia ? 'Guardando...' : 'Guardar tolerancia' }}
       </button>
     </div>
 

@@ -28,6 +28,9 @@ public class UserController {
     com.asistencia.backend.repository.AreaRepository areaRepository;
 
     @Autowired
+    com.asistencia.backend.services.BloqueoLoginService bloqueoLoginService;
+
+    @Autowired
     PasswordEncoder encoder;
 
     @Autowired
@@ -113,8 +116,6 @@ public class UserController {
         usuario.setDebeCambiarPassword(true);
         usuario.setEliminado(false);
 
-        usuario.setCategoria(null); // ya no se usa: el puesto lo definen el rol y las áreas de trabajo
-
         // Asociar Áreas si fueron enviadas
         if (usuario.getAreas() != null && !usuario.getAreas().isEmpty()) {
             java.util.Set<com.asistencia.backend.models.Area> areasManaged = new java.util.HashSet<>();
@@ -175,20 +176,18 @@ public class UserController {
             user.setNumeroCuenta(updatedUsuario.getNumeroCuenta());
             user.setRegimenPensionario(updatedUsuario.getRegimenPensionario());
             // Guardar al usuario desde la pantalla de edición también lo desbloquea
-            user.setIntentosFallidos(0);
-            user.setBloqueadoHasta(null);
+            bloqueoLoginService.desbloquear(user);
             
             if (updatedUsuario.getPassword() != null && !updatedUsuario.getPassword().isEmpty()) {
                 user.setPassword(encoder.encode(updatedUsuario.getPassword()));
                 user.setDebeCambiarPassword(true); // la conoce quien la escribió: el trabajador debe cambiarla
+                user.setPasswordCambiadoEn(java.time.LocalDateTime.now()); // cierra sus sesiones abiertas
             }
 
             // Si el formulario no envía roles, se conservan los actuales (evita dejar al usuario sin acceso)
             if (rolesNuevos != null) {
                 user.setRoles(rolesNuevos);
             }
-
-            user.setCategoria(null); // ya no se usa: el puesto lo definen el rol y las áreas de trabajo
 
             // Actualizar Áreas
             if (updatedUsuario.getAreas() != null) {

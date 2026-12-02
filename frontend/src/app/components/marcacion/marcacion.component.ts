@@ -15,7 +15,6 @@ import {
 import { Html5Qrcode } from 'html5-qrcode';
 
 const SEGUNDOS_ESPERA_SERVIDOR = 15; // con señal débil, pasado este tiempo se pasa al modo sin conexión
-const MINUTOS_ENTRE_MARCACIONES = 5;
 
 /**
  * Marcación del trabajador.
@@ -152,17 +151,6 @@ export class MarcacionComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Antifraude del dispositivo: una marcación cada 5 minutos
-  private esperaPendiente(): boolean {
-    const ultima = localStorage.getItem('last_mark_time');
-    if (!ultima) return false;
-    const minutos = (Date.now() - parseInt(ultima, 10)) / 60_000;
-    if (minutos >= MINUTOS_ENTRE_MARCACIONES) return false;
-    this.isError = true;
-    this.message = `Por medidas antifraude, debes esperar ${Math.ceil(MINUTOS_ENTRE_MARCACIONES - minutos)} minutos para volver a registrar una asistencia desde este dispositivo.`;
-    return true;
-  }
-
   // ---------- Con internet: botón + GPS ----------
 
   marcarAsistencia(): void {
@@ -175,8 +163,6 @@ export class MarcacionComponent implements OnInit, OnDestroy {
       this.message = 'Aún no se obtiene tu ubicación GPS. Activa el GPS y espera unos segundos.';
       return;
     }
-    if (this.esperaPendiente()) return;
-
     this.enviando = true;
     this.marcacionService.marcar(this.tipo, this.latitud, this.longitud)
       .pipe(timeout(SEGUNDOS_ESPERA_SERVIDOR * 1000))
@@ -185,7 +171,6 @@ export class MarcacionComponent implements OnInit, OnDestroy {
           this.enviando = false;
           this.isError = false;
           this.message = res;
-          localStorage.setItem('last_mark_time', Date.now().toString());
         },
         error: (err: HttpErrorResponse) => {
           this.enviando = false;
@@ -207,7 +192,6 @@ export class MarcacionComponent implements OnInit, OnDestroy {
   iniciarEscaner(): void {
     this.message = '';
     this.isError = false;
-    if (this.esperaPendiente()) return;
     this.cameraError = '';
     this.isScanning = true;
 
@@ -254,7 +238,6 @@ export class MarcacionComponent implements OnInit, OnDestroy {
       this.message = 'No se pudo guardar la marcación en el celular. Libera espacio o márcala cuando tengas señal.';
       return;
     }
-    localStorage.setItem('last_mark_time', Date.now().toString());
     const hora = new Date(horaEscaneo).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
     this.isError = false;
     this.message = `Tu ${this.tipo} de las ${hora} quedó guardada en el celular. Se enviará sola cuando tengas señal; no cierres sesión.`

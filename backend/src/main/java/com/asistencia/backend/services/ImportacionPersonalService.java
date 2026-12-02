@@ -521,7 +521,6 @@ public class ImportacionPersonalService {
             Usuario u = nuevo ? new Usuario() : existente;
             if (nuevo) {
                 u.setActivo(true);
-                u.setIntentosFallidos(0);
             } else if (Boolean.TRUE.equals(u.getEliminado())) {
                 u.setEliminado(false); // un trabajador eliminado que vuelve en el Excel se reactiva
                 u.setActivo(true);
@@ -534,8 +533,7 @@ public class ImportacionPersonalService {
             if (!password.isEmpty()) {
                 u.setPassword(encoder.encode(password));
                 u.setDebeCambiarPassword(true);
-                u.setIntentosFallidos(0);
-                u.setBloqueadoHasta(null);
+                u.setPasswordCambiadoEn(java.time.LocalDateTime.now()); // cierra sus sesiones abiertas
             }
             if (rol != null) u.setRoles(new HashSet<>(Set.of(rol)));
             if (areasFila != null) u.setAreas(areasFila);

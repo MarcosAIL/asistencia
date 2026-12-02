@@ -17,15 +17,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Firma fija del proyecto para el APK de pruebas: todos los APK generados (en cualquier PC o en
-    // GitHub Actions) tienen la misma firma, así se actualizan sin desinstalar ni perder las
-    // marcaciones guardadas en el celular. Para publicar en Play Store se necesita una firma privada.
+    // Firma de pruebas (debug): todos los APK de prueba tienen la misma firma y se actualizan sin desinstalar.
+    // Es pública (está en el repositorio): el APK que se reparte al personal debe usar la firma release.
     signingConfigs {
         debug {
             storeFile file('asistencia-debug.keystore')
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'
+        }
+        // Firma privada para el APK que se reparte al personal. La clave nunca está en el repositorio:
+        // GitHub Actions la toma de sus secrets (ver docs/DESPLIEGUE.md, sección APK) y la pasa por variables.
+        if (System.getenv('ANDROID_KEYSTORE_FILE')) {
+            release {
+                storeFile file(System.getenv('ANDROID_KEYSTORE_FILE'))
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
         }
     }
     buildTypes {
@@ -35,6 +44,9 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

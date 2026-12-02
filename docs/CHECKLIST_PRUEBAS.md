@@ -4,16 +4,24 @@
 
 ```bash
 cd backend
-./mvnw test -Dtest="MarcacionControllerTest,ReglaJardineriaTest,ExportadorReportesTest"
+./mvnw test "-Dtest=!BackendApplicationTests"
+cd ../frontend
+npx ng test --watch=false --browsers=ChromeHeadless
 ```
 
-Resultado esperado: `Tests run: 36, Failures: 0`.
+Resultado esperado: backend `Tests run: 97, Failures: 0`; frontend `TOTAL: 18 SUCCESS`. GitHub Actions corre las mismas pruebas en cada push.
 
-| Clase | Casos | Requisito |
-|---|---|---|
-| `MarcacionControllerTest` | 30 | Marcación con botón + GPS (geocerca, sede más cercana, sin GPS, sede sin coordenadas), RF12 (anticipada, tardanza, salida anticipada), RF14 (incidencias), área asignada, QR impreso (crear, actualizar, código oculto en el JSON) y marcación sin conexión (hora del escaneo, reloj desfasado, QR inventado/de otra sede/reemplazado, límite de 3 días, GPS fuera de la sede, sin GPS, compañeros con internet, reenvío, falta automática) |
-| `ReglaJardineriaTest` | 5 | RN-03 (solo turno mañana, descanso dominical) |
-| `ExportadorReportesTest` | 5 | RF21 (Excel con números reales y bloqueado contra edición, PDF válido) |
+| Clase | Requisito |
+|---|---|
+| `MarcacionServiceTest` | Marcación con botón + GPS (geocerca, sede más cercana, sin GPS), RF12 (anticipada, tardanza, salida anticipada), RF14, área asignada, día justificado, tolerancia de la sede, un celular por trabajador, QR impreso y marcación sin conexión |
+| `AsistenciaSchedulerTest` | RF15/RF16: alerta tras 2 h sin marcar, sin alerta en feriados |
+| `BloqueoLoginServiceTest` | Bloqueo por equipo tras 5 intentos fallidos; el dueño sigue entrando |
+| `CambioPasswordServiceTest` | Contraseña inicial obligatoria de cambiar |
+| `RespaldoServiceTest` | Respaldo de la base de datos (escape de texto, descargas seguras) |
+| `ReglaJardineriaTest` | RN-03 (solo turno mañana, descanso dominical, por área de trabajo) |
+| `ReporteServiceTest`, `ExportadorReportesTest` | RF20/RF21: tareo, tolerancia, Excel y PDF |
+| `ImportacionPersonalServiceTest`, `AsistenciaManualServiceTest`, `FeriadoServiceTest`, `TurnoTest` | Importación por Excel, ausencias y sustentos, feriados, turnos nocturnos |
+| `marcaciones-pendientes.service.spec.ts` (frontend) | Cola sin conexión: qué se envía, qué se borra y qué se conserva |
 
 `BackendApplicationTests` levanta el contexto completo y necesita MySQL encendido.
 
@@ -55,6 +63,14 @@ Marca cada casilla al comprobarla.
 - [ ] Marcar salida antes del fin del turno: se registra, pero aparece la incidencia SALIDA_ANTICIPADA.
 - [ ] Marcar salida: registrada. Marcar otra vez: "ya tienes registrada…".
 - [ ] El operario puede cerrar sesión desde la pantalla de marcación.
+
+### Reglas contra el fraude
+- [ ] Marcar con el celular de un compañero que ya marcó hoy: rechaza (DISPOSITIVO_COMPARTIDO).
+- [ ] Registrar vacaciones a un trabajador y que intente marcar ese día: rechaza con "tienes registrado vacaciones" (MARCACION_EN_DIA_JUSTIFICADO).
+- [ ] Poner 10 min de tolerancia en la sede y marcar 7 min tarde: queda PUNTUAL; 12 min tarde: TARDANZA.
+- [ ] Cambiar la contraseña en un equipo: en otro equipo con sesión abierta, la siguiente acción pide iniciar sesión.
+- [ ] Escribir 5 contraseñas malas con un usuario desde una PC: esa PC queda bloqueada; el dueño entra desde su celular.
+- [ ] Como admin, **Respaldos → Generar respaldo ahora** y descargarlo.
 
 ### QR impreso y marcación sin internet
 - [ ] Como admin, abrir **QR de la Sede (sin internet)**, elegir la sede, **Ver QR** e **Imprimir**.

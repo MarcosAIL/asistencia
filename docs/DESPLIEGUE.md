@@ -204,7 +204,15 @@ La hora registrada es la del escaneo, corregida con la diferencia entre el reloj
 - si llega después de la falta automática, la falta se reemplaza y queda la incidencia `SINCRONIZACION_TARDIA`;
 - en **Asistencias** las horas marcadas sin internet llevan la etiqueta "sin conexión".
 
-La sesión del operario dura 24 h. Si vence sin señal, puede seguir marcando: lo guardado se envía cuando vuelva a iniciar sesión con señal.
+En el APK la sesión dura 30 días (`jwt.expiracion-recordar-dias`); en el navegador, 24 h. Si vence sin señal, puede seguir marcando: lo guardado se envía cuando vuelva a iniciar sesión con señal.
+
+### Reglas contra el fraude
+
+- **Un celular, un trabajador:** si con un celular marcó otra persona en las últimas 12 horas (`marcacion.horas-por-dispositivo`), se rechaza y queda la incidencia `DISPOSITIVO_COMPARTIDO`. Si dos trabajadores de verdad comparten un celular, el supervisor registra la marcación del segundo en **Control Manual**.
+- **Días justificados:** quien tiene vacaciones, descanso médico o licencia ese día no puede marcar (`MARCACION_EN_DIA_JUSTIFICADO`). Si vino a trabajar, el supervisor anula la justificación.
+- **Tolerancia de tardanza:** cada sede define sus minutos de tolerancia (en **Sedes**, o el supervisor en **QR de la Sede**). Hasta ese margen la entrada es puntual; pasado, se cuentan todos los minutos desde el inicio del turno. Los reportes usan la tolerancia vigente de la sede.
+- **Contraseñas:** cambiar o restablecer la contraseña cierra todas las sesiones abiertas de esa persona (otros celulares o PCs).
+- **Intentos fallidos:** 5 contraseñas malas seguidas bloquean 15 minutos **ese equipo** para esa cuenta; el dueño sigue entrando desde su celular. Editar y guardar al usuario quita el bloqueo.
 
 ## 9. APK Android
 
@@ -215,7 +223,23 @@ Además de instalarse desde Chrome, la app se distribuye como APK. GitHub Action
 3. **Descargar:** **Actions →** la última ejecución **→ Artifacts → asistencia-apk** (un `.zip` con `asistencia-v1.0.N.apk`). Se guarda 90 días.
 4. **Instalar:** pasar el `.apk` al celular (WhatsApp, cable o Drive), abrirlo y permitir **Instalar apps desconocidas**. Al abrir la app, aceptar los permisos de cámara y ubicación.
 
-Cada APK nuevo se instala encima del anterior sin perder las marcaciones guardadas, porque todos usan la misma firma (`frontend/android/app/asistencia-debug.keystore`). Esa firma es de pruebas: para publicar en Play Store hay que crear una firma privada y guardarla en los *secrets* de GitHub.
+### Firma privada (release) del APK
+
+Sin configuración, GitHub genera el APK de **pruebas** (firma pública `asistencia-debug.keystore`, que está en el repositorio). Para el APK que se reparte al personal hay que usar una firma privada, una sola vez:
+
+1. Crear la clave en tu PC (viene con Java). Guarda el archivo y las contraseñas en un lugar seguro: **si se pierden, no se podrá actualizar la app**, habrá que desinstalarla en cada celular.
+   ```powershell
+   keytool -genkeypair -v -keystore asistencia-release.keystore -alias asistencia -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. Convertirla a texto para GitHub:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("asistencia-release.keystore")) | Set-Clipboard
+   ```
+3. En GitHub, **Settings → Secrets and variables → Actions → Secrets → New repository secret**, crear:
+   `ANDROID_KEYSTORE_BASE64` (lo copiado en el paso 2), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`asistencia`) y `ANDROID_KEY_PASSWORD`.
+4. **Actions → APK Android → Run workflow.** El registro dirá "Firma: release".
+
+**Importante:** el primer APK con firma privada no se instala encima del de pruebas (Android rechaza otra firma). Antes de desinstalar el anterior, cada trabajador debe enviar sus marcaciones guardadas (abrir la app con señal hasta que no quede ninguna "por enviar"). Desde entonces, cada APK nuevo se instala encima sin perder nada. Nunca subas el archivo `.keystore` al repositorio.
 
 Para generarlo en una PC (necesita Java 21 y Android SDK):
 
@@ -225,3 +249,15 @@ npx ng build -c production,android
 npx cap sync android
 cd android && ./gradlew assembleDebug
 ```
+
+## 10. Respaldos de la base de datos
+
+El sistema guarda solo un respaldo completo de la base de datos cada día a las 2:00 a. m. (`respaldo.cron`) en `<ARCHIVOS_DIR>/respaldos`, y conserva los últimos 30 (`respaldo.conservar`). El respaldo solo lee la base de datos: nunca la modifica.
+
+- El administrador los ve en **Seguridad → Respaldos**: puede generar uno al momento y descargarlo.
+- **Descarga uno cada semana y guárdalo fuera del servidor** (Drive, USB). Si el servidor se pierde, sus archivos se pierden con él.
+- Para restaurar: en phpMyAdmin, una base de datos vacía → **Importar** → el archivo `.sql.gz`. Luego reiniciar la aplicación Java.
+- Además, si el cPanel ofrece copias de seguridad automáticas (*Backup*), conviene activarlas.
+
+La estructura de las tablas la mantiene Hibernate (`ddl-auto=update`): al actualizar el sistema agrega las columnas nuevas y **nunca borra tablas, columnas ni datos**. Las columnas que el sistema deja de usar quedan en la base de datos sin molestar (por ejemplo `usuarios.categoria_id`, `usuarios.intentos_fallidos` y la tabla `categorias`).
+

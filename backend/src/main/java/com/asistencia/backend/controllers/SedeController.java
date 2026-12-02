@@ -42,10 +42,26 @@ public class SedeController {
             sede.setLatitud(updatedSede.getLatitud());
             sede.setLongitud(updatedSede.getLongitud());
             sede.setRadioPermitido(updatedSede.getRadioPermitido());
+            sede.setToleranciaMinutos(updatedSede.getToleranciaMinutos());
             sedeRepository.save(sede);
             return ResponseEntity.ok("Sede actualizada exitosamente!");
         }
         return ResponseEntity.notFound().build();
+    }
+
+    // Tolerancia de tardanza de la sede: la decide el supervisor de cada sede (o el administrador)
+    @PutMapping("/{id}/tolerancia")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('SUPERVISOR')")
+    public ResponseEntity<?> cambiarTolerancia(@PathVariable Long id, @RequestBody java.util.Map<String, Integer> cuerpo) {
+        Integer minutos = cuerpo.get("minutos");
+        if (minutos == null || minutos < 0 || minutos > 60) {
+            return ResponseEntity.badRequest().body("La tolerancia debe estar entre 0 y 60 minutos.");
+        }
+        return sedeRepository.findById(id).<ResponseEntity<?>>map(sede -> {
+            sede.setToleranciaMinutos(minutos);
+            sedeRepository.save(sede);
+            return ResponseEntity.ok("Tolerancia de " + sede.getNombre() + ": " + minutos + " minuto(s).");
+        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")

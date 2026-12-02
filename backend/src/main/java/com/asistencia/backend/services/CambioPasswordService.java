@@ -6,6 +6,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+
 // Contraseña inicial obligatoria de cambiar: la que asigna el admin o la importación por Excel
 // (por defecto el DNI) la conocen otras personas, así que el trabajador la reemplaza en su primer ingreso.
 @Service
@@ -54,8 +56,7 @@ public class CambioPasswordService {
         }
         usuario.setPassword(encoder.encode(nueva));
         usuario.setDebeCambiarPassword(false);
-        usuario.setIntentosFallidos(0);
-        usuario.setBloqueadoHasta(null);
+        usuario.setPasswordCambiadoEn(LocalDateTime.now());
         usuarioRepository.save(usuario);
     }
 

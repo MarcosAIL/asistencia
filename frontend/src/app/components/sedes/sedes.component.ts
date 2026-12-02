@@ -30,7 +30,8 @@ export class SedesComponent {
     direccion: '',
     latitud: null as number | null,
     longitud: null as number | null,
-    radioPermitido: 100 as number | null
+    radioPermitido: 100 as number | null,
+    toleranciaMinutos: 0 as number | null
   };
 
   provinciasSanMartin = [
@@ -91,7 +92,8 @@ export class SedesComponent {
         direccion: sede.direccion || '',
         latitud: sede.latitud !== undefined ? sede.latitud : null,
         longitud: sede.longitud !== undefined ? sede.longitud : null,
-        radioPermitido: sede.radioPermitido !== undefined ? sede.radioPermitido : 100
+        radioPermitido: sede.radioPermitido !== undefined ? sede.radioPermitido : 100,
+        toleranciaMinutos: sede.toleranciaMinutos ?? 0
       };
     } else {
       this.isEditMode = false;
@@ -103,7 +105,8 @@ export class SedesComponent {
         direccion: '',
         latitud: null,
         longitud: null,
-        radioPermitido: 100
+        radioPermitido: 100,
+        toleranciaMinutos: 0
       };
     }
     this.showModal = true;

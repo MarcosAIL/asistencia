@@ -3,15 +3,22 @@ package com.asistencia.backend.security.jwt;
 import com.asistencia.backend.security.services.UserDetailsImpl;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import java.security.Key;
+import java.time.Instant;
 import java.util.Date;
 
 @Component
 public class JwtUtils {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtUtils.class);
+    // Marca los tokens de sesión recordada (APK) para renovarlos con la misma duración
+    private static final String CLAIM_RECORDAR = "rec";
 
     @Value("${jwt.secret}")
     private String jwtSecret;
@@ -27,41 +34,50 @@ public class JwtUtils {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
 
-    public String generateJwtToken(Authentication authentication) {
-        return generateJwtToken(authentication, false);
-    }
-
     public String generateJwtToken(Authentication authentication, boolean recordar) {
         UserDetailsImpl userPrincipal = (UserDetailsImpl) authentication.getPrincipal();
-        long duracionMs = recordar ? diasSesionRecordada * 24L * 60 * 60 * 1000 : jwtExpirationMs;
+        return generarToken(userPrincipal.getUsername(), recordar);
+    }
 
+    public String generarToken(String username, boolean recordar) {
+        long duracionMs = recordar ? diasSesionRecordada * 24L * 60 * 60 * 1000 : jwtExpirationMs;
+        Date ahora = new Date();
         return Jwts.builder()
-                .setSubject((userPrincipal.getUsername()))
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + duracionMs))
+                .setSubject(username)
+                .setIssuedAt(ahora)
+                .setExpiration(new Date(ahora.getTime() + duracionMs))
+                .claim(CLAIM_RECORDAR, recordar)
                 .signWith(key(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
+    private Claims claims(String token) {
+        return Jwts.parserBuilder().setSigningKey(key()).build().parseClaimsJws(token).getBody();
+    }
+
     public String getUserNameFromJwtToken(String token) {
-        return Jwts.parserBuilder().setSigningKey(key()).build()
-                .parseClaimsJws(token).getBody().getSubject();
+        return claims(token).getSubject();
+    }
+
+    /** Momento en que se emitió el token (precisión de segundos). */
+    public Instant emitidoEn(String token) {
+        Date iat = claims(token).getIssuedAt();
+        return iat != null ? iat.toInstant() : Instant.EPOCH;
+    }
+
+    public boolean esSesionRecordada(String token) {
+        return Boolean.TRUE.equals(claims(token).get(CLAIM_RECORDAR, Boolean.class));
     }
 
     public boolean validateJwtToken(String authToken) {
         try {
-            Jwts.parserBuilder().setSigningKey(key()).build().parse(authToken);
+            claims(authToken);
             return true;
-        } catch (MalformedJwtException e) {
-            System.err.println("Invalid JWT token: " + e.getMessage());
         } catch (ExpiredJwtException e) {
-            System.err.println("JWT token is expired: " + e.getMessage());
-        } catch (UnsupportedJwtException e) {
-            System.err.println("JWT token is unsupported: " + e.getMessage());
-        } catch (IllegalArgumentException e) {
-            System.err.println("JWT claims string is empty: " + e.getMessage());
+            log.debug("Token JWT vencido: {}", e.getMessage());
+        } catch (JwtException | IllegalArgumentException e) {
+            log.warn("Token JWT inválido: {}", e.getMessage());
         }
-
         return false;
     }
 }

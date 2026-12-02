@@ -66,6 +66,11 @@ public class AsistenciaScheduler {
         }
         boolean sinEntrada = asistenciaOpt.isEmpty() || asistenciaOpt.get().getHoraEntrada() == null;
 
+        // Feriado: quien no viene lo goza (sale "F" en el tareo); no se registra falta ni alerta de inasistencia
+        if (sinEntrada && feriadoService.esFeriado(fecha)) {
+            return;
+        }
+
         // RF16: Alertar si pasaron 2 horas desde el inicio del turno (y aún está en curso) sin marcar entrada
         if (sinEntrada && ahora.isAfter(inicio.plusHours(2)) && !ahora.isAfter(fin)) {
             crearIncidenciaUnica(asignacion, inicio, fin, "FALTA_O_TARDANZA_GRAVE",
@@ -76,11 +81,6 @@ public class AsistenciaScheduler {
         if (!sinEntrada && asistenciaOpt.get().getHoraSalida() == null && ahora.isAfter(fin.plusHours(1))) {
             crearIncidenciaUnica(asignacion, inicio, fin, "SALIDA_NO_MARCADA",
                     "El empleado registró entrada pero no marcó salida tras finalizar su turno.");
-        }
-
-        // Feriado: quien no viene lo goza (sale "F" en el tareo); no se registra falta ni alerta de inasistencia
-        if (sinEntrada && feriadoService.esFeriado(fecha)) {
-            return;
         }
 
         // RF15: Al concluir el turno (+30 min), si nunca marcó, registrar físicamente la FALTA

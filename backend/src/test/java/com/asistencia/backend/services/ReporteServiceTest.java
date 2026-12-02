@@ -227,4 +227,23 @@ class ReporteServiceTest {
         assertTrue(ReporteService.esAdministrador(admin));
         assertFalse(ReporteService.esAdministrador(trabajador));
     }
+
+    @Test
+    void laToleranciaDeLaSedeNoCuentaComoTardanza() {
+        Turno turno = new Turno();
+        turno.setHoraInicio(LocalTime.of(7, 0));
+        turno.setHoraFin(LocalTime.of(15, 0));
+        com.asistencia.backend.models.Sede sede = new com.asistencia.backend.models.Sede();
+        sede.setToleranciaMinutos(10);
+        Asistencia a = new Asistencia();
+        a.setSede(sede);
+
+        a.setHoraEntrada(LocalTime.of(7, 10));
+        assertEquals(0, ReporteService.minutosTarde(turno, a));   // dentro de la tolerancia
+        a.setHoraEntrada(LocalTime.of(7, 12));
+        assertEquals(12, ReporteService.minutosTarde(turno, a));  // pasada la tolerancia cuentan todos los minutos
+        a.setSede(null);
+        a.setHoraEntrada(LocalTime.of(7, 1));
+        assertEquals(1, ReporteService.minutosTarde(turno, a));   // sin sede no hay tolerancia
+    }
 }

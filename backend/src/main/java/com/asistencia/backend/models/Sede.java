@@ -29,6 +29,13 @@ public class Sede {
     private Double longitud;
     private Double radioPermitido; // en metros, ej: 100.0
 
+    // Minutos después del inicio del turno en los que la entrada aún cuenta como puntual (cada sede decide)
+    private Integer toleranciaMinutos;
+
+    public int toleranciaEfectiva() {
+        return toleranciaMinutos == null || toleranciaMinutos < 0 ? 0 : toleranciaMinutos;
+    }
+
     // QR impreso de respaldo para marcar sin internet. Nunca se envía en el JSON de la sede:
     // solo lo ven administradores y supervisores en la pantalla "QR de la sede".
     @com.fasterxml.jackson.annotation.JsonIgnore

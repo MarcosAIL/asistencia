@@ -35,40 +35,62 @@ class BloqueoLoginServiceTest {
         servicio = new BloqueoLoginService(repo, 5, 15, reloj);
     }
 
+    private static final String IP = "200.1.1.1";
+    private static final String OTRA_IP = "190.2.2.2";
+
     @Test
-    void cincoFallosSeguidosBloqueanLaCuenta() {
+    void cincoFallosSeguidosBloqueanEseEquipo() {
         for (int i = 1; i <= 4; i++) {
-            assertFalse(servicio.registrarFallo("op1"));
+            assertFalse(servicio.registrarFallo("op1", IP));
         }
-        assertTrue(servicio.registrarFallo("op1"));
-        assertEquals(Optional.of(15L), servicio.minutosRestantes("op1"));
+        assertTrue(servicio.registrarFallo("op1", IP));
+        assertEquals(Optional.of(15L), servicio.minutosRestantes("op1", IP));
+        assertNotNull(usuario.getBloqueadoHasta(), "queda el aviso para el administrador");
+    }
+
+    @Test
+    void elDuenoSigueEntrandoDesdeSuCelular() {
+        for (int i = 0; i < 5; i++) servicio.registrarFallo("op1", IP); // alguien intenta desde otro equipo
+
+        assertTrue(servicio.minutosRestantes("op1", OTRA_IP).isEmpty());
     }
 
     @Test
     void elBloqueoVenceSolo() {
-        for (int i = 0; i < 5; i++) servicio.registrarFallo("op1");
+        for (int i = 0; i < 5; i++) servicio.registrarFallo("op1", IP);
 
         reloj.avanzarMinutos(10);
-        assertEquals(Optional.of(5L), servicio.minutosRestantes("op1"));
+        assertEquals(Optional.of(5L), servicio.minutosRestantes("op1", IP));
         reloj.avanzarMinutos(6);
-        assertTrue(servicio.minutosRestantes("op1").isEmpty());
+        assertTrue(servicio.minutosRestantes("op1", IP).isEmpty());
     }
 
     @Test
     void unLoginCorrectoReiniciaElContador() {
-        for (int i = 0; i < 4; i++) servicio.registrarFallo("op1");
-        servicio.registrarExito("op1");
+        for (int i = 0; i < 4; i++) servicio.registrarFallo("op1", IP);
+        servicio.registrarExito("op1", IP);
 
-        assertFalse(servicio.registrarFallo("op1"), "el contador volvió a cero");
-        assertEquals(1, usuario.getIntentosFallidos());
+        for (int i = 0; i < 4; i++) {
+            assertFalse(servicio.registrarFallo("op1", IP), "el contador volvió a cero");
+        }
+    }
+
+    @Test
+    void elAdministradorQuitaTodosLosBloqueos() {
+        for (int i = 0; i < 5; i++) servicio.registrarFallo("op1", IP);
+
+        servicio.desbloquear(usuario);
+
+        assertTrue(servicio.minutosRestantes("op1", IP).isEmpty());
+        assertNull(usuario.getBloqueadoHasta());
     }
 
     @Test
     void usuarioInexistenteNoSeBloquea() {
         for (int i = 0; i < 10; i++) {
-            assertFalse(servicio.registrarFallo("nadie"));
+            assertFalse(servicio.registrarFallo("nadie", IP));
         }
-        assertTrue(servicio.minutosRestantes("nadie").isEmpty());
+        assertTrue(servicio.minutosRestantes("nadie", IP).isEmpty());
     }
 
     /** Reloj que se puede adelantar a mano. */

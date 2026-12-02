@@ -25,15 +25,15 @@ jobs:
         working-directory: frontend
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -58,12 +58,30 @@ jobs:
       - name: Copiar la app al proyecto Android
         run: npx cap sync android
 
+      # Con los secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y
+      # ANDROID_KEY_PASSWORD se genera el APK release firmado con la clave privada (el que se reparte).
+      # Sin ellos se genera el APK de pruebas (debug), como antes.
       - name: Compilar el APK
         working-directory: frontend/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
-          cp app/build/outputs/apk/debug/app-debug.apk "asistencia-v1.0.${{ github.run_number }}.apk"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Firma: release (clave privada de los secrets)"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/asistencia-release.keystore"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+            ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
+            cp app/build/outputs/apk/release/app-release.apk "asistencia-v1.0.${{ github.run_number }}.apk"
+            rm -f "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "::warning::APK de pruebas (debug). Para el APK que se reparte, configura la firma release (docs/DESPLIEGUE.md)."
+            ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
+            cp app/build/outputs/apk/debug/app-debug.apk "asistencia-v1.0.${{ github.run_number }}.apk"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

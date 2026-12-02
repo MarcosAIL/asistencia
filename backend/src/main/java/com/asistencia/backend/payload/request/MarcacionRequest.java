@@ -7,6 +7,7 @@ public class MarcacionRequest {
     private Double latitud;
     private Double longitud;
     private String tipo; // "ENTRADA" o "SALIDA"
+    private String dispositivo; // identificador del celular (Android ID en el APK; aleatorio guardado en el navegador)
 
     // Marcación hecha sin internet escaneando el QR impreso de la sede, enviada después desde el celular
     private Boolean sinConexion;

@@ -1,4 +1,4 @@
-package com.asistencia.backend.controllers;
+package com.asistencia.backend.services;
 
 import com.asistencia.backend.models.*;
 import com.asistencia.backend.payload.request.MarcacionRequest;
@@ -12,15 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -35,6 +30,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -44,7 +40,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-class MarcacionControllerTest {
+class MarcacionServiceTest {
 
     // Coordenadas de referencia (Tarapoto) y un punto a ~1 km
     private static final double LAT_SEDE = -6.4876;
@@ -57,9 +53,8 @@ class MarcacionControllerTest {
     @Mock IncidenciaRepository incidenciaRepository;
     @Mock SedeRepository sedeRepository;
 
-    @InjectMocks MarcacionController controller;
-
-    private final Authentication auth = new UsernamePasswordAuthenticationToken("op1", null);
+    private QrSedeService qr;
+    private MarcacionService servicio;
     private Usuario operario;
     private Sede sedeA;
     private Sede sedeB;
@@ -68,7 +63,9 @@ class MarcacionControllerTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(controller, "maxDiasSinConexion", 3);
+        qr = new QrSedeService(sedeRepository);
+        servicio = new MarcacionService(usuarioRepository, asignacionRepository, asistenciaRepository,
+                incidenciaRepository, qr, 3, 12);
 
         sedeA = sede(1L, "Hospital A", LAT_SEDE);
         sedeB = sede(2L, "Hospital B", LAT_LEJOS);
@@ -140,15 +137,15 @@ class MarcacionControllerTest {
 
     // ---------- Con internet: botón "Marcar asistencia" + GPS ----------
 
-    private ResponseEntity<?> marcar(String tipo, Double lat) {
+    private MarcacionService.Resultado marcar(String tipo, Double lat) {
         MarcacionRequest req = new MarcacionRequest();
         req.setTipo(tipo);
         req.setLatitud(lat);
         req.setLongitud(lat == null ? null : LON_SEDE);
-        return controller.registrarMarcacion(req, auth);
+        return servicio.registrar("op1", req);
     }
 
-    private ResponseEntity<?> marcarEntrada(Double lat) {
+    private MarcacionService.Resultado marcarEntrada(Double lat) {
         return marcar("ENTRADA", lat);
     }
 
@@ -168,9 +165,9 @@ class MarcacionControllerTest {
     void entradaPuntualEnSuSedeGuardaSedeYAreaSinEscanearNada() {
         asignarTurnoIniciadoHace(-10); // empieza en 10 minutos: dentro de la ventana de 30 min previos
 
-        ResponseEntity<?> res = marcarEntrada(LAT_SEDE);
+        MarcacionService.Resultado res = marcarEntrada(LAT_SEDE);
 
-        assertEquals(200, res.getStatusCode().value());
+        assertTrue(res.aceptada());
         Asistencia a = asistenciaGuardada();
         assertEquals("PUNTUAL", a.getEstado());
         assertEquals(sedeA, a.getSede());
@@ -183,7 +180,7 @@ class MarcacionControllerTest {
     void entradaDespuesDelInicioEsTardanza() {
         asignarTurnoIniciadoHace(20);
 
-        assertEquals(200, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertTrue(marcarEntrada(LAT_SEDE).aceptada());
         assertEquals("TARDANZA", asistenciaGuardada().getEstado());
     }
 
@@ -191,7 +188,7 @@ class MarcacionControllerTest {
     void marcacionFueraDeLaGeocercaSeRechaza() {
         asignarTurnoIniciadoHace(5);
 
-        assertEquals(400, marcarEntrada(LAT_LEJOS).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_LEJOS).aceptada());
         assertEquals("FUERA_DE_RANGO", tipoIncidenciaRegistrada());
         verify(asistenciaRepository, never()).saveAndFlush(any());
     }
@@ -200,7 +197,7 @@ class MarcacionControllerTest {
     void sinUbicacionGpsSeRechaza() {
         asignarTurnoIniciadoHace(5);
 
-        assertEquals(400, marcarEntrada(null).getStatusCode().value());
+        assertFalse(marcarEntrada(null).aceptada());
         assertEquals("SIN_UBICACION", tipoIncidenciaRegistrada());
     }
 
@@ -210,7 +207,7 @@ class MarcacionControllerTest {
         operario.getAreas().add(jardinesB);
         asignarTurnoIniciadoHace(5);
 
-        assertEquals(200, marcarEntrada(LAT_LEJOS).getStatusCode().value());
+        assertTrue(marcarEntrada(LAT_LEJOS).aceptada());
         Asistencia a = asistenciaGuardada();
         assertEquals(sedeB, a.getSede());
         assertEquals(jardinesB, a.getArea());
@@ -221,7 +218,7 @@ class MarcacionControllerTest {
         operario.getAreas().clear();
         asignarTurnoIniciadoHace(5);
 
-        assertEquals(400, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada());
         assertEquals("SIN_AREA", tipoIncidenciaRegistrada());
     }
 
@@ -230,15 +227,15 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(5);
         asig.setAreaOverride(area(20L, "Jardines", sedeB));
 
-        assertEquals(400, marcarEntrada(LAT_SEDE).getStatusCode().value()); // en su sede fija ya no vale
-        assertEquals(200, marcarEntrada(LAT_LEJOS).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada()); // en su sede fija ya no vale
+        assertTrue(marcarEntrada(LAT_LEJOS).aceptada());
     }
 
     @Test
     void entradaDemasiadoAnticipadaSeRechaza() {
         asignarTurnoIniciadoHace(-90); // empieza en 1 h 30 min
 
-        assertEquals(400, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada());
         assertEquals("MARCACION_ANTICIPADA", tipoIncidenciaRegistrada());
     }
 
@@ -248,7 +245,7 @@ class MarcacionControllerTest {
         sedeA.setLongitud(null);
         asignarTurnoIniciadoHace(5);
 
-        assertEquals(400, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada());
         assertEquals("SEDE_SIN_GEOCERCA", tipoIncidenciaRegistrada());
         verify(asistenciaRepository, never()).saveAndFlush(any());
     }
@@ -258,27 +255,25 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(60); // turno de 4 h: aún faltan 3 h
         Asistencia conEntrada = conEntradaHace(60);
 
-        assertEquals(200, marcar("SALIDA", LAT_SEDE).getStatusCode().value());
+        assertTrue(marcar("SALIDA", LAT_SEDE).aceptada());
         assertNotNull(conEntrada.getHoraSalida());
         assertEquals("SALIDA_ANTICIPADA", tipoIncidenciaRegistrada());
     }
 
     @Test
     void sinTurnoAsignadoSeRechaza() {
-        assertEquals(400, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada());
         assertEquals("SIN_TURNO", tipoIncidenciaRegistrada());
     }
 
     // ---------- QR impreso de la sede ----------
 
-    @SuppressWarnings("unchecked")
     private String qrImpreso(long sedeId) {
-        return (String) ((Map<String, Object>) controller.verQrSede(sedeId).getBody()).get("contenido");
+        return (String) qr.ver(sedeId).orElseThrow().get("contenido");
     }
 
-    @SuppressWarnings("unchecked")
     private String actualizarQr(long sedeId) {
-        return (String) ((Map<String, Object>) controller.actualizarQrSede(sedeId).getBody()).get("contenido");
+        return (String) qr.actualizar(sedeId).orElseThrow().get("contenido");
     }
 
     @Test
@@ -331,9 +326,9 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(25);
         long hace20 = haceMinutos(20);
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qrImpreso(1L), hace20), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), hace20));
 
-        assertEquals(200, res.getStatusCode().value());
+        assertTrue(res.aceptada());
         Asistencia a = asistenciaGuardada();
         assertEquals(horaDe(hace20).truncatedTo(ChronoUnit.SECONDS), a.getHoraEntrada().truncatedTo(ChronoUnit.SECONDS));
         assertTrue(a.getEntradaSinConexion());
@@ -349,7 +344,7 @@ class MarcacionControllerTest {
         MarcacionRequest req = sinConexion("ENTRADA", qrImpreso(1L), hace20 + adelanto);
         req.setHoraEnvio(System.currentTimeMillis() + adelanto);
 
-        assertEquals(200, controller.registrarMarcacion(req, auth).getStatusCode().value());
+        assertTrue(servicio.registrar("op1", req).aceptada());
         long diferencia = Math.abs(Duration.between(horaDe(hace20), asistenciaGuardada().getHoraEntrada()).toSeconds());
         assertTrue(diferencia < 5, "diferencia: " + diferencia);
     }
@@ -359,9 +354,9 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(5);
         qrImpreso(1L);
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", "ASIS:1:inventado", haceMinutos(1)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", "ASIS:1:inventado", haceMinutos(1)));
 
-        assertEquals(400, res.getStatusCode().value());
+        assertFalse(res.aceptada());
         assertEquals("QR_INVALIDO", tipoIncidenciaRegistrada());
     }
 
@@ -369,9 +364,9 @@ class MarcacionControllerTest {
     void qrDeOtraSedeSeRechaza() {
         asignarTurnoIniciadoHace(5);
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qrImpreso(2L), haceMinutos(1)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(2L), haceMinutos(1)));
 
-        assertEquals(400, res.getStatusCode().value());
+        assertFalse(res.aceptada());
         assertEquals("AREA_NO_ASIGNADA", tipoIncidenciaRegistrada());
     }
 
@@ -382,9 +377,9 @@ class MarcacionControllerTest {
         actualizarQr(1L);
         sedeA.setQrActualizadoEn(LocalDateTime.now().minusMinutes(10)); // se actualizó antes del escaneo
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", viejo, haceMinutos(1)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", viejo, haceMinutos(1)));
 
-        assertEquals(400, res.getStatusCode().value());
+        assertFalse(res.aceptada());
         assertEquals("QR_INVALIDO", tipoIncidenciaRegistrada());
     }
 
@@ -395,9 +390,9 @@ class MarcacionControllerTest {
         actualizarQr(1L);
         sedeA.setQrActualizadoEn(LocalDateTime.now().minusMinutes(5)); // se actualizó hace 5 min
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", viejo, haceMinutos(20)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", viejo, haceMinutos(20)));
 
-        assertEquals(200, res.getStatusCode().value());
+        assertTrue(res.aceptada());
     }
 
     @Test
@@ -406,7 +401,7 @@ class MarcacionControllerTest {
         MarcacionRequest req = sinConexion("ENTRADA", qrImpreso(1L), haceMinutos(1));
         req.setHoraEscaneo(null);
 
-        assertEquals(400, controller.registrarMarcacion(req, auth).getStatusCode().value());
+        assertFalse(servicio.registrar("op1", req).aceptada());
         assertEquals("QR_INVALIDO", tipoIncidenciaRegistrada());
     }
 
@@ -415,9 +410,9 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(5);
         long hace4Dias = System.currentTimeMillis() - Duration.ofDays(4).toMillis();
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qrImpreso(1L), hace4Dias), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), hace4Dias));
 
-        assertEquals(400, res.getStatusCode().value());
+        assertFalse(res.aceptada());
         assertEquals("SIN_CONEXION_VENCIDA", tipoIncidenciaRegistrada());
     }
 
@@ -427,7 +422,7 @@ class MarcacionControllerTest {
         MarcacionRequest req = sinConexion("ENTRADA", qrImpreso(1L), haceMinutos(20));
         req.setLatitud(LAT_LEJOS); // el GPS funciona sin internet: marcó con una foto del QR desde otro lugar
 
-        assertEquals(400, controller.registrarMarcacion(req, auth).getStatusCode().value());
+        assertFalse(servicio.registrar("op1", req).aceptada());
         assertEquals("FUERA_DE_RANGO", tipoIncidenciaRegistrada());
     }
 
@@ -438,7 +433,7 @@ class MarcacionControllerTest {
         req.setLatitud(null);
         req.setLongitud(null);
 
-        assertEquals(200, controller.registrarMarcacion(req, auth).getStatusCode().value());
+        assertTrue(servicio.registrar("op1", req).aceptada());
         assertEquals("SIN_CONEXION_SIN_GPS", tipoIncidenciaRegistrada());
     }
 
@@ -456,7 +451,7 @@ class MarcacionControllerTest {
         enLinea.setEntradaSinConexion(false);
         when(asistenciaRepository.findByFecha(LocalDate.now())).thenReturn(List.of(enLinea));
 
-        assertEquals(200, controller.registrarMarcacion(sinConexion("ENTRADA", qrImpreso(1L), hace20), auth).getStatusCode().value());
+        assertTrue(servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), hace20)).aceptada());
         assertEquals("SIN_CONEXION_CON_RED", tipoIncidenciaRegistrada());
     }
 
@@ -465,14 +460,14 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(25);
         long hace20 = haceMinutos(20);
         String qr = qrImpreso(1L);
-        assertEquals(200, controller.registrarMarcacion(sinConexion("ENTRADA", qr, hace20), auth).getStatusCode().value());
+        assertTrue(servicio.registrar("op1", sinConexion("ENTRADA", qr, hace20)).aceptada());
         Asistencia guardada = asistenciaGuardada();
         when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asig)).thenReturn(Optional.of(guardada));
 
         // El celular no recibió la respuesta y la envía otra vez
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qr, hace20), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qr, hace20));
 
-        assertEquals(200, res.getStatusCode().value());
+        assertTrue(res.aceptada());
         verify(asistenciaRepository, times(1)).saveAndFlush(any());
     }
 
@@ -481,9 +476,9 @@ class MarcacionControllerTest {
         asignarTurnoIniciadoHace(40);
         Asistencia conEntrada = conEntradaHace(20);
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("SALIDA", qrImpreso(1L), haceMinutos(30)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("SALIDA", qrImpreso(1L), haceMinutos(30)));
 
-        assertEquals(400, res.getStatusCode().value());
+        assertFalse(res.aceptada());
         assertEquals("SALIDA_ANTES_DE_ENTRADA", tipoIncidenciaRegistrada());
         assertNull(conEntrada.getHoraSalida());
     }
@@ -499,12 +494,100 @@ class MarcacionControllerTest {
         falta.setAsignacion(asig);
         when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asig)).thenReturn(Optional.of(falta));
 
-        ResponseEntity<?> res = controller.registrarMarcacion(sinConexion("ENTRADA", qrImpreso(1L), haceMinutos(20)), auth);
+        MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), haceMinutos(20)));
 
-        assertEquals(200, res.getStatusCode().value());
+        assertTrue(res.aceptada());
         assertEquals("TARDANZA", falta.getEstado());
         assertNull(falta.getMotivoJustificacion());
         assertEquals("SINCRONIZACION_TARDIA", tipoIncidenciaRegistrada());
+    }
+
+    // ---------- Día justificado, tolerancia de la sede y un celular por trabajador ----------
+
+    @Test
+    void enUnDiaDeVacacionesNoPuedeMarcar() {
+        asignarTurnoIniciadoHace(5);
+        Asistencia vacaciones = new Asistencia();
+        vacaciones.setUsuario(operario);
+        vacaciones.setFecha(LocalDate.now());
+        vacaciones.setEstado("JUSTIFICADO");
+        vacaciones.setTipoAusencia("V");
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now())).thenReturn(List.of(vacaciones));
+
+        MarcacionService.Resultado res = marcarEntrada(LAT_SEDE);
+
+        assertFalse(res.aceptada());
+        assertTrue(res.mensaje().contains("vacaciones"), res.mensaje());
+        assertEquals("MARCACION_EN_DIA_JUSTIFICADO", tipoIncidenciaRegistrada());
+        verify(asistenciaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void justificacionLigadaAlTurnoTampocoSePisa() {
+        asignarTurnoIniciadoHace(5);
+        Asistencia descansoMedico = new Asistencia();
+        descansoMedico.setEstado("JUSTIFICADO");
+        descansoMedico.setTipoAusencia("DM");
+        descansoMedico.setAsignacion(asig);
+        when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(asig)).thenReturn(Optional.of(descansoMedico));
+
+        assertFalse(marcarEntrada(LAT_SEDE).aceptada());
+        assertEquals("JUSTIFICADO", descansoMedico.getEstado());
+        assertNull(descansoMedico.getHoraEntrada());
+    }
+
+    @Test
+    void dentroDeLaToleranciaDeLaSedeEsPuntual() {
+        sedeA.setToleranciaMinutos(10);
+        asignarTurnoIniciadoHace(7);
+
+        assertTrue(marcarEntrada(LAT_SEDE).aceptada());
+        assertEquals("PUNTUAL", asistenciaGuardada().getEstado());
+    }
+
+    @Test
+    void pasadaLaToleranciaEsTardanza() {
+        sedeA.setToleranciaMinutos(5);
+        asignarTurnoIniciadoHace(7);
+
+        assertTrue(marcarEntrada(LAT_SEDE).aceptada());
+        assertEquals("TARDANZA", asistenciaGuardada().getEstado());
+    }
+
+    @Test
+    void unCelularNoPuedeMarcarPorOtroTrabajador() {
+        asignarTurnoIniciadoHace(5);
+        Usuario companero = new Usuario("op2", "x", "Ana", "Ríos", "87654321", null);
+        companero.setId(200L);
+        Asistencia deAna = new Asistencia();
+        deAna.setUsuario(companero);
+        deAna.setFecha(LocalDate.now());
+        deAna.setHoraEntrada(LocalTime.now().minusMinutes(6)); // Ana marcó hace 6 minutos con este celular
+        deAna.setDispositivoEntrada("cel-123");
+        when(asistenciaRepository.marcadasConDispositivoPorOtros(eq("cel-123"), eq(operario), any())).thenReturn(List.of(deAna));
+        MarcacionRequest req = new MarcacionRequest();
+        req.setTipo("ENTRADA");
+        req.setLatitud(LAT_SEDE);
+        req.setLongitud(LON_SEDE);
+        req.setDispositivo("cel-123");
+
+        MarcacionService.Resultado res = servicio.registrar("op1", req);
+
+        assertFalse(res.aceptada());
+        assertEquals("DISPOSITIVO_COMPARTIDO", tipoIncidenciaRegistrada());
+    }
+
+    @Test
+    void elCelularSeGuardaConLaMarcacion() {
+        asignarTurnoIniciadoHace(5);
+        MarcacionRequest req = new MarcacionRequest();
+        req.setTipo("ENTRADA");
+        req.setLatitud(LAT_SEDE);
+        req.setLongitud(LON_SEDE);
+        req.setDispositivo("cel-123");
+
+        assertTrue(servicio.registrar("op1", req).aceptada());
+        assertEquals("cel-123", asistenciaGuardada().getDispositivoEntrada());
     }
 
     // ---------- Varios turnos el mismo día (casos excepcionales) ----------
@@ -520,7 +603,7 @@ class MarcacionControllerTest {
         mananaCerrada.setHoraSalida(LocalTime.now().minusHours(2));
         when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(manana)).thenReturn(Optional.of(mananaCerrada));
 
-        assertEquals(200, marcarEntrada(LAT_SEDE).getStatusCode().value());
+        assertTrue(marcarEntrada(LAT_SEDE).aceptada());
         Asistencia a = asistenciaGuardada();
         assertSame(tarde, a.getAsignacion());
         assertEquals("TARDANZA", a.getEstado());
@@ -544,7 +627,7 @@ class MarcacionControllerTest {
         when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now()))
                 .thenReturn(List.of(mananaCerrada, tardeAbierta));
 
-        assertEquals(200, marcar("SALIDA", LAT_SEDE).getStatusCode().value());
+        assertTrue(marcar("SALIDA", LAT_SEDE).aceptada());
         assertNotNull(tardeAbierta.getHoraSalida());
         assertEquals(LocalTime.now().minusHours(2).getHour(), mananaCerrada.getHoraSalida().getHour());
     }

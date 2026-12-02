@@ -6,7 +6,6 @@ import com.asistencia.backend.security.services.UserDetailsServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -86,8 +85,6 @@ public class WebSecurityConfig {
                         auth.requestMatchers("/api/auth/**").permitAll()
                                 // Página interna de errores: sin esto, cualquier error 500 llegaba como 401
                                 .requestMatchers("/error").permitAll()
-                                // Hora del servidor: el kiosco la usa para corregir su reloj aunque no tenga sesión
-                                .requestMatchers(HttpMethod.GET, "/api/marcacion/hora").permitAll()
                                 .anyRequest().authenticated()
                 );
 

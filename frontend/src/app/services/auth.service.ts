@@ -65,11 +65,12 @@ export class AuthService {
     );
   }
 
-  cambiarPassword(passwordActual: string, passwordNueva: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(AUTH_API + 'cambiar-password', { passwordActual, passwordNueva }, httpOptions)
-      .pipe(tap(() => {
+  // El cambio cierra las demás sesiones; el servidor entrega un token nuevo para seguir en este equipo
+  cambiarPassword(passwordActual: string, passwordNueva: string): Observable<{ message: string; token: string }> {
+    return this.http.post<{ message: string; token: string }>(AUTH_API + 'cambiar-password', { passwordActual, passwordNueva }, httpOptions)
+      .pipe(tap((res) => {
         const user = this.getUser();
-        if (user) this.guardar({ ...user, debeCambiarPassword: false });
+        if (user) this.guardar({ ...user, token: res.token || user.token, debeCambiarPassword: false });
         this.cambioPassword$.next(null);
       }));
   }

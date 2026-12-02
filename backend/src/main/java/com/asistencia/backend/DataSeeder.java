@@ -17,6 +17,8 @@ import java.util.Set;
 @Component
 public class DataSeeder implements CommandLineRunner {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DataSeeder.class);
+
     @Autowired
     PrivilegioRepository privilegioRepository;
 
@@ -25,9 +27,6 @@ public class DataSeeder implements CommandLineRunner {
 
     @Autowired
     UsuarioRepository usuarioRepository;
-
-    @Autowired
-    com.asistencia.backend.repository.CategoriaRepository categoriaRepository;
 
     @Autowired
     com.asistencia.backend.repository.TurnoRepository turnoRepository;
@@ -56,8 +55,6 @@ public class DataSeeder implements CommandLineRunner {
             privilegioRepository.save(new Privilegio("EDITAR_SEDES", "Permite agregar y modificar sedes y áreas", "/dashboard/sedes/edit"));
             
             // Permisos de personal y turnos
-            privilegioRepository.save(new Privilegio("LEER_CATEGORIAS", "Permite ver las categorías de empleados", "/dashboard/categorias"));
-            privilegioRepository.save(new Privilegio("EDITAR_CATEGORIAS", "Permite gestionar las categorías", "/dashboard/categorias/edit"));
             privilegioRepository.save(new Privilegio("LEER_TURNOS", "Permite listar los turnos de trabajo", "/dashboard/turnos"));
             privilegioRepository.save(new Privilegio("EDITAR_TURNOS", "Permite crear y modificar turnos", "/dashboard/turnos/edit"));
             privilegioRepository.save(new Privilegio("LEER_ASIGNACIONES", "Permite ver la programación de turnos de los empleados", "/dashboard/asignaciones"));
@@ -69,13 +66,22 @@ public class DataSeeder implements CommandLineRunner {
             privilegioRepository.save(new Privilegio("LEER_INCIDENCIAS", "Permite ver el registro de incidencias reportadas", "/dashboard/incidencias"));
             privilegioRepository.save(new Privilegio("LEER_AUDITORIA", "Permite ver el registro inmutable de cambios en marcaciones", "/dashboard/auditoria"));
             
-            System.out.println("Privilegios inicializados en la base de datos.");
+            log.info("Privilegios inicializados en la base de datos.");
         }
 
-        // Privilegio del kiosco de QR dinámico (RF11); se crea también en bases de datos ya existentes
-        if (privilegioRepository.findByNombre("VER_QR_KIOSCO").isEmpty()) {
-            privilegioRepository.save(new Privilegio("VER_QR_KIOSCO", "Permite ver, imprimir y actualizar el QR de respaldo (sin internet) de una sede", "/dashboard/qr-kiosco"));
-            System.out.println("Privilegio VER_QR_KIOSCO creado.");
+        // Privilegio de la pantalla "QR de la Sede". Antes se llamaba VER_QR_KIOSCO (/dashboard/qr-kiosco):
+        // en bases de datos existentes se renombra, así los roles que lo tenían lo conservan.
+        String descripcionQr = "Permite ver, imprimir y actualizar el QR de respaldo (sin internet) y la tolerancia de una sede";
+        privilegioRepository.findByNombre("VER_QR_KIOSCO").ifPresent(viejo -> {
+            viejo.setNombre("VER_QR_SEDE");
+            viejo.setUrl("/dashboard/qr-sede");
+            viejo.setDescripcion(descripcionQr);
+            privilegioRepository.save(viejo);
+            log.info("Privilegio VER_QR_KIOSCO renombrado a VER_QR_SEDE.");
+        });
+        if (privilegioRepository.findByNombre("VER_QR_SEDE").isEmpty()) {
+            privilegioRepository.save(new Privilegio("VER_QR_SEDE", descripcionQr, "/dashboard/qr-sede"));
+            log.info("Privilegio VER_QR_SEDE creado.");
         }
 
         // Inicializar Roles
@@ -88,16 +94,7 @@ public class DataSeeder implements CommandLineRunner {
             rolRepository.save(new Rol("ROLE_SUPERVISOR"));
             rolRepository.save(new Rol("ROLE_OPERARIO"));
             rolRepository.save(new Rol("ROLE_VOLANTE"));
-            System.out.println("Roles inicializados en la base de datos.");
-        }
-
-        // Inicializar Categorías Hospitalarias por defecto
-        if (categoriaRepository.count() == 0) {
-            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Limpieza Hospitalaria", "Personal encargado de higiene y limpieza de áreas"));
-            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Jardinería y Áreas Verdes", "Cuidado y mantenimiento de jardines y exteriores"));
-            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Mantenimiento Técnico", "Mantenimiento eléctrico, gasfitería e infraestructura"));
-            categoriaRepository.save(new com.asistencia.backend.models.Categoria("Desinfección y Bioseguridad", "Protocolos de sanitización en áreas críticas"));
-            System.out.println("Categorías hospitalarias inicializadas.");
+            log.info("Roles inicializados en la base de datos.");
         }
 
         // Inicializar Turnos Hospitalarios por defecto
@@ -123,7 +120,7 @@ public class DataSeeder implements CommandLineRunner {
             tNoche.setEsNocturno(true);
             turnoRepository.save(tNoche);
 
-            System.out.println("Turnos hospitalarios inicializados.");
+            log.info("Turnos hospitalarios inicializados.");
 
             // Inicializar Plantillas de Horarios predefinidas (RF08)
             if (plantillaRepository.count() == 0) {
@@ -151,7 +148,7 @@ public class DataSeeder implements CommandLineRunner {
                     "MARTES"
                 ));
 
-                System.out.println("Plantillas de horarios predefinidos inicializadas.");
+                log.info("Plantillas de horarios predefinidos inicializadas.");
             }
         }
 
@@ -174,7 +171,7 @@ public class DataSeeder implements CommandLineRunner {
             admin.setRoles(roles);
             usuarioRepository.save(admin);
             
-            System.out.println("Usuario administrador por defecto creado: admin (cambie la contraseña tras el primer ingreso)");
+            log.info("Usuario administrador por defecto creado: admin (cambie la contraseña tras el primer ingreso)");
         }
     }
 }

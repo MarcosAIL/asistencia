@@ -7,7 +7,7 @@ const RUTAS_SUPERVISOR = [
   '/dashboard/personal',
   '/dashboard/turnos',
   '/dashboard/asignacion-turnos',
-  '/dashboard/qr-kiosco',
+  '/dashboard/qr-sede',
   '/dashboard/incidencias',
   '/dashboard/asistencias-manuales',
   '/dashboard/reportes'
