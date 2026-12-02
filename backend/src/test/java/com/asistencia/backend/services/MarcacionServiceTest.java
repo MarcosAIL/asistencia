@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,11 @@ class MarcacionServiceTest {
     @Mock IncidenciaRepository incidenciaRepository;
     @Mock SedeRepository sedeRepository;
 
+    // Hora fija (mediodía): los casos no dependen de la hora a la que corren las pruebas. Antes, pasada la
+    // medianoche "un turno que empezó hace una hora" caía en el día anterior y algunas pruebas fallaban.
+    private static final Clock reloj = Clock.fixed(
+            LocalDateTime.of(2026, 11, 10, 12, 0).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+
     private QrSedeService qr;
     private MarcacionService servicio;
     private Usuario operario;
@@ -63,9 +69,9 @@ class MarcacionServiceTest {
 
     @BeforeEach
     void setUp() {
-        qr = new QrSedeService(sedeRepository);
+        qr = new QrSedeService(sedeRepository, reloj);
         servicio = new MarcacionService(usuarioRepository, asignacionRepository, asistenciaRepository,
-                incidenciaRepository, qr, 3, 12);
+                incidenciaRepository, qr, 3, 12, reloj);
 
         sedeA = sede(1L, "Hospital A", LAT_SEDE);
         sedeB = sede(2L, "Hospital B", LAT_LEJOS);
@@ -107,31 +113,31 @@ class MarcacionServiceTest {
     // Turno de hoy que empezó hace `minutosDesdeInicio` minutos y dura 4 horas
     private void asignarTurnoIniciadoHace(long minutosDesdeInicio) {
         asig = turnoDeHoy(1L, minutosDesdeInicio, 4);
-        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now())).thenReturn(List.of(asig));
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now(reloj))).thenReturn(List.of(asig));
     }
 
     private AsignacionTurno turnoDeHoy(long id, long minutosDesdeInicio, int horas) {
         Turno turno = new Turno();
         turno.setId(id);
         turno.setNombre("Turno " + id);
-        LocalTime inicio = LocalTime.now().minusMinutes(minutosDesdeInicio).withSecond(0).withNano(0);
+        LocalTime inicio = LocalTime.now(reloj).minusMinutes(minutosDesdeInicio).withSecond(0).withNano(0);
         turno.setHoraInicio(inicio);
         turno.setHoraFin(inicio.plusHours(horas));
         AsignacionTurno a = new AsignacionTurno();
         a.setId(id);
         a.setUsuario(operario);
         a.setTurno(turno);
-        a.setFecha(LocalDate.now());
+        a.setFecha(LocalDate.now(reloj));
         return a;
     }
 
     private Asistencia conEntradaHace(long minutos) {
         Asistencia a = new Asistencia();
         a.setUsuario(operario);
-        a.setFecha(LocalDate.now());
-        a.setHoraEntrada(LocalTime.now().minusMinutes(minutos));
+        a.setFecha(LocalDate.now(reloj));
+        a.setHoraEntrada(LocalTime.now(reloj).minusMinutes(minutos));
         a.setAsignacion(asig);
-        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now())).thenReturn(List.of(a));
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now(reloj))).thenReturn(List.of(a));
         return a;
     }
 
@@ -309,12 +315,12 @@ class MarcacionServiceTest {
         req.setLongitud(LON_SEDE);
         req.setSinConexion(true);
         req.setHoraEscaneo(horaEscaneo);
-        req.setHoraEnvio(System.currentTimeMillis());
+        req.setHoraEnvio(reloj.millis());
         return req;
     }
 
     private static long haceMinutos(long minutos) {
-        return System.currentTimeMillis() - minutos * 60_000;
+        return reloj.millis() - minutos * 60_000;
     }
 
     private static LocalTime horaDe(long ms) {
@@ -342,7 +348,7 @@ class MarcacionServiceTest {
         long hace20 = haceMinutos(20);
         long adelanto = Duration.ofHours(2).toMillis(); // el celular tiene la hora 2 h adelantada
         MarcacionRequest req = sinConexion("ENTRADA", qrImpreso(1L), hace20 + adelanto);
-        req.setHoraEnvio(System.currentTimeMillis() + adelanto);
+        req.setHoraEnvio(reloj.millis() + adelanto);
 
         assertTrue(servicio.registrar("op1", req).aceptada());
         long diferencia = Math.abs(Duration.between(horaDe(hace20), asistenciaGuardada().getHoraEntrada()).toSeconds());
@@ -375,7 +381,7 @@ class MarcacionServiceTest {
         asignarTurnoIniciadoHace(5);
         String viejo = qrImpreso(1L);
         actualizarQr(1L);
-        sedeA.setQrActualizadoEn(LocalDateTime.now().minusMinutes(10)); // se actualizó antes del escaneo
+        sedeA.setQrActualizadoEn(LocalDateTime.now(reloj).minusMinutes(10)); // se actualizó antes del escaneo
 
         MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", viejo, haceMinutos(1)));
 
@@ -388,7 +394,7 @@ class MarcacionServiceTest {
         asignarTurnoIniciadoHace(25);
         String viejo = qrImpreso(1L);
         actualizarQr(1L);
-        sedeA.setQrActualizadoEn(LocalDateTime.now().minusMinutes(5)); // se actualizó hace 5 min
+        sedeA.setQrActualizadoEn(LocalDateTime.now(reloj).minusMinutes(5)); // se actualizó hace 5 min
 
         MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", viejo, haceMinutos(20)));
 
@@ -408,7 +414,7 @@ class MarcacionServiceTest {
     @Test
     void sinConexionDeMasDeTresDiasSeRechaza() {
         asignarTurnoIniciadoHace(5);
-        long hace4Dias = System.currentTimeMillis() - Duration.ofDays(4).toMillis();
+        long hace4Dias = reloj.millis() - Duration.ofDays(4).toMillis();
 
         MarcacionService.Resultado res = servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), hace4Dias));
 
@@ -446,10 +452,10 @@ class MarcacionServiceTest {
         Asistencia enLinea = new Asistencia();
         enLinea.setUsuario(companero);
         enLinea.setSede(sedeA);
-        enLinea.setFecha(LocalDate.now());
+        enLinea.setFecha(LocalDate.now(reloj));
         enLinea.setHoraEntrada(horaDe(hace20).plusMinutes(3));
         enLinea.setEntradaSinConexion(false);
-        when(asistenciaRepository.findByFecha(LocalDate.now())).thenReturn(List.of(enLinea));
+        when(asistenciaRepository.findByFecha(LocalDate.now(reloj))).thenReturn(List.of(enLinea));
 
         assertTrue(servicio.registrar("op1", sinConexion("ENTRADA", qrImpreso(1L), hace20)).aceptada());
         assertEquals("SIN_CONEXION_CON_RED", tipoIncidenciaRegistrada());
@@ -488,7 +494,7 @@ class MarcacionServiceTest {
         asignarTurnoIniciadoHace(25);
         Asistencia falta = new Asistencia();
         falta.setUsuario(operario);
-        falta.setFecha(LocalDate.now());
+        falta.setFecha(LocalDate.now(reloj));
         falta.setEstado("FALTA");
         falta.setMotivoJustificacion("Inasistencia automática registrada por el sistema al concluir el turno.");
         falta.setAsignacion(asig);
@@ -509,10 +515,10 @@ class MarcacionServiceTest {
         asignarTurnoIniciadoHace(5);
         Asistencia vacaciones = new Asistencia();
         vacaciones.setUsuario(operario);
-        vacaciones.setFecha(LocalDate.now());
+        vacaciones.setFecha(LocalDate.now(reloj));
         vacaciones.setEstado("JUSTIFICADO");
         vacaciones.setTipoAusencia("V");
-        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now())).thenReturn(List.of(vacaciones));
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now(reloj))).thenReturn(List.of(vacaciones));
 
         MarcacionService.Resultado res = marcarEntrada(LAT_SEDE);
 
@@ -561,8 +567,8 @@ class MarcacionServiceTest {
         companero.setId(200L);
         Asistencia deAna = new Asistencia();
         deAna.setUsuario(companero);
-        deAna.setFecha(LocalDate.now());
-        deAna.setHoraEntrada(LocalTime.now().minusMinutes(6)); // Ana marcó hace 6 minutos con este celular
+        deAna.setFecha(LocalDate.now(reloj));
+        deAna.setHoraEntrada(LocalTime.now(reloj).minusMinutes(6)); // Ana marcó hace 6 minutos con este celular
         deAna.setDispositivoEntrada("cel-123");
         when(asistenciaRepository.marcadasConDispositivoPorOtros(eq("cel-123"), eq(operario), any())).thenReturn(List.of(deAna));
         MarcacionRequest req = new MarcacionRequest();
@@ -596,11 +602,11 @@ class MarcacionServiceTest {
     void conDosTurnosLaEntradaVaAlTurnoQueEstaEnCurso() {
         AsignacionTurno manana = turnoDeHoy(1L, 6 * 60, 4);  // empezó hace 6 h y ya terminó
         AsignacionTurno tarde = turnoDeHoy(2L, 5, 4);        // empezó hace 5 min
-        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now()))
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now(reloj)))
                 .thenReturn(List.of(manana, tarde));
         Asistencia mananaCerrada = new Asistencia();
-        mananaCerrada.setHoraEntrada(LocalTime.now().minusHours(6));
-        mananaCerrada.setHoraSalida(LocalTime.now().minusHours(2));
+        mananaCerrada.setHoraEntrada(LocalTime.now(reloj).minusHours(6));
+        mananaCerrada.setHoraSalida(LocalTime.now(reloj).minusHours(2));
         when(asistenciaRepository.findFirstByAsignacionOrderByIdAsc(manana)).thenReturn(Optional.of(mananaCerrada));
 
         assertTrue(marcarEntrada(LAT_SEDE).aceptada());
@@ -613,22 +619,22 @@ class MarcacionServiceTest {
     void conDosTurnosLaSalidaCierraElTurnoAbierto() {
         AsignacionTurno manana = turnoDeHoy(1L, 6 * 60, 4);
         AsignacionTurno tarde = turnoDeHoy(2L, 60, 4);
-        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now()))
+        when(asignacionRepository.findByUsuarioAndFechaOrderByTurnoHoraInicioAsc(operario, LocalDate.now(reloj)))
                 .thenReturn(List.of(manana, tarde));
         Asistencia mananaCerrada = new Asistencia();
         mananaCerrada.setAsignacion(manana);
-        mananaCerrada.setFecha(LocalDate.now());
-        mananaCerrada.setHoraEntrada(LocalTime.now().minusHours(6));
-        mananaCerrada.setHoraSalida(LocalTime.now().minusHours(2));
+        mananaCerrada.setFecha(LocalDate.now(reloj));
+        mananaCerrada.setHoraEntrada(LocalTime.now(reloj).minusHours(6));
+        mananaCerrada.setHoraSalida(LocalTime.now(reloj).minusHours(2));
         Asistencia tardeAbierta = new Asistencia();
         tardeAbierta.setAsignacion(tarde);
-        tardeAbierta.setFecha(LocalDate.now());
-        tardeAbierta.setHoraEntrada(LocalTime.now().minusMinutes(60));
-        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now()))
+        tardeAbierta.setFecha(LocalDate.now(reloj));
+        tardeAbierta.setHoraEntrada(LocalTime.now(reloj).minusMinutes(60));
+        when(asistenciaRepository.findByUsuarioAndFechaOrderByIdAsc(operario, LocalDate.now(reloj)))
                 .thenReturn(List.of(mananaCerrada, tardeAbierta));
 
         assertTrue(marcar("SALIDA", LAT_SEDE).aceptada());
         assertNotNull(tardeAbierta.getHoraSalida());
-        assertEquals(LocalTime.now().minusHours(2).getHour(), mananaCerrada.getHoraSalida().getHour());
+        assertEquals(LocalTime.now(reloj).minusHours(2).getHour(), mananaCerrada.getHoraSalida().getHour());
     }
 }

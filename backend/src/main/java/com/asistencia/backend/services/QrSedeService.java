@@ -5,6 +5,7 @@ import com.asistencia.backend.repository.SedeRepository;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -23,9 +24,11 @@ public class QrSedeService {
     private static final SecureRandom ALEATORIO = new SecureRandom();
 
     private final SedeRepository sedeRepository;
+    private final Clock reloj;
 
-    public QrSedeService(SedeRepository sedeRepository) {
+    public QrSedeService(SedeRepository sedeRepository, Clock reloj) {
         this.sedeRepository = sedeRepository;
+        this.reloj = reloj;
     }
 
     /** Datos del QR para mostrarlo e imprimirlo (se crea la primera vez); vacío si la sede no existe. */
@@ -33,7 +36,7 @@ public class QrSedeService {
         return sedeRepository.findById(sedeId).map(sede -> {
             if (sede.getCodigoQr() == null) {
                 sede.setCodigoQr(nuevoCodigo());
-                sede.setQrActualizadoEn(LocalDateTime.now());
+                sede.setQrActualizadoEn(LocalDateTime.now(reloj));
                 sedeRepository.save(sede);
             }
             return respuesta(sede);
@@ -45,7 +48,7 @@ public class QrSedeService {
         return sedeRepository.findById(sedeId).map(sede -> {
             sede.setCodigoQrAnterior(sede.getCodigoQr());
             sede.setCodigoQr(nuevoCodigo());
-            sede.setQrActualizadoEn(LocalDateTime.now());
+            sede.setQrActualizadoEn(LocalDateTime.now(reloj));
             sedeRepository.save(sede);
             return respuesta(sede);
         });

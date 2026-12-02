@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -55,12 +56,14 @@ public class MarcacionService {
     private final QrSedeService qrSedeService;
     private final int maxDiasSinConexion;
     private final int horasPorDispositivo;
+    private final Clock reloj;
 
     public MarcacionService(UsuarioRepository usuarioRepository, AsignacionTurnoRepository asignacionRepository,
                             AsistenciaRepository asistenciaRepository, IncidenciaRepository incidenciaRepository,
                             QrSedeService qrSedeService,
                             @Value("${marcacion.sin-conexion.max-dias:3}") int maxDiasSinConexion,
-                            @Value("${marcacion.horas-por-dispositivo:12}") int horasPorDispositivo) {
+                            @Value("${marcacion.horas-por-dispositivo:12}") int horasPorDispositivo,
+                            Clock reloj) {
         this.usuarioRepository = usuarioRepository;
         this.asignacionRepository = asignacionRepository;
         this.asistenciaRepository = asistenciaRepository;
@@ -68,6 +71,7 @@ public class MarcacionService {
         this.qrSedeService = qrSedeService;
         this.maxDiasSinConexion = maxDiasSinConexion;
         this.horasPorDispositivo = horasPorDispositivo;
+        this.reloj = reloj;
     }
 
     public Resultado registrar(String username, MarcacionRequest request) {
@@ -85,7 +89,7 @@ public class MarcacionService {
         // 0. Momento de la marcación. Con internet es la hora del servidor. Sin internet es la hora en que
         // el celular escaneó el QR impreso, corregida con la diferencia entre su reloj y el del servidor.
         boolean sinConexion = Boolean.TRUE.equals(request.getSinConexion());
-        long ahoraMs = System.currentTimeMillis();
+        long ahoraMs = reloj.millis();
         LocalDateTime ahoraDT;
         if (sinConexion) {
             if (request.getHoraEscaneo() == null || request.getHoraEnvio() == null || request.getQrToken() == null) {
@@ -101,7 +105,7 @@ public class MarcacionService {
             }
             ahoraDT = LocalDateTime.ofInstant(Instant.ofEpochMilli(escaneoMs), ZoneId.systemDefault());
         } else {
-            ahoraDT = LocalDateTime.now();
+            ahoraDT = LocalDateTime.now(reloj);
         }
         LocalDate hoy = ahoraDT.toLocalDate();
         LocalTime ahora = ahoraDT.toLocalTime();
@@ -516,7 +520,7 @@ public class MarcacionService {
     private void registrarIncidencia(Usuario usuario, String tipo, String descripcion) {
         Incidencia incidencia = new Incidencia();
         incidencia.setUsuario(usuario);
-        incidencia.setFechaReporte(LocalDateTime.now());
+        incidencia.setFechaReporte(LocalDateTime.now(reloj));
         incidencia.setTipo(tipo);
         incidencia.setDescripcion(descripcion);
         incidencia.setResuelta(false);
