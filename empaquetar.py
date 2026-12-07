@@ -40,7 +40,12 @@ def main():
         for carpeta, _, archivos in os.walk(NAVEGADOR):
             for nombre in archivos:
                 completo = os.path.join(carpeta, nombre)
-                z.write(completo, os.path.relpath(completo, NAVEGADOR).replace(os.sep, "/"))
+                info = zipfile.ZipInfo(os.path.relpath(completo, NAVEGADOR).replace(os.sep, "/"))
+                # Permiso 644: en Windows saldría 666 y Apache (CloudLinux) responde "500 Internal Server Error"
+                info.external_attr = 0o100644 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(completo, "rb") as f:
+                    z.writestr(info, f.read())
     with zipfile.ZipFile(destino) as z:
         if ".htaccess" not in z.namelist():
             print("ERROR: el .htaccess no quedó dentro del zip.")

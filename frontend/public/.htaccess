@@ -8,8 +8,10 @@ Options -Indexes
   RewriteCond %{HTTPS} off
   RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
 
-  # /api -> backend Spring Boot (requiere mod_proxy y mod_proxy_http, incluidos en EasyApache 4)
-  RewriteRule ^api/(.*)$ http://127.0.0.1:8080/api/$1 [P,L]
+  # /api -> backend Spring Boot (127.0.0.1:8080) a través de api-puente.php: el hosting compartido
+  # no permite reenviar con [P]. Se pasa también la cabecera Authorization (algunos PHP la pierden).
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  RewriteRule ^api/ api-puente.php [L]
 
   # Rutas de Angular (recarga de página en /dashboard/..., /marcacion, /kiosco)
   RewriteCond %{REQUEST_FILENAME} !-f

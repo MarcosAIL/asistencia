@@ -102,6 +102,9 @@ public class UserController {
         if (roles == null) {
             return ResponseEntity.status(403).body(esAdmin(authentication) ? "Error: Rol no válido." : MSG_SOLO_OPERATIVOS);
         }
+        if (roles.isEmpty()) {
+            return ResponseEntity.badRequest().body("Error: Debes elegir un rol para el usuario.");
+        }
         usuario.setRoles(roles);
 
         if (usuarioRepository.existsByUsername(usuario.getUsername())) {
@@ -152,6 +155,9 @@ public class UserController {
                 rolesNuevos = resolverRoles(updatedUsuario.getRoles(), admin);
                 if (rolesNuevos == null) {
                     return ResponseEntity.status(403).body(admin ? "Error: Rol no válido." : MSG_SOLO_OPERATIVOS);
+                }
+                if (rolesNuevos.isEmpty()) {
+                    return ResponseEntity.badRequest().body("Error: Debes elegir un rol para el usuario.");
                 }
             }
 

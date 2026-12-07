@@ -201,8 +201,8 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Puesto de Trabajo (Rol)</label>
-            <select name="rol" [(ngModel)]="selectedRoleId" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-lg border">
-              <option value="">-- Sin puesto --</option>
+            <select name="rol" [(ngModel)]="selectedRoleId" required class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-lg border">
+              <option value="" disabled>Elige un puesto...</option>
               <option *ngFor="let rol of rolesList" [value]="rol.id">{{ rol.nombre.replace('ROLE_', '') }}</option>
             </select>
             <p *ngIf="esAdmin" class="mt-1 text-xs text-gray-500">El SUPERVISOR también puede tener áreas y turnos para marcar su asistencia.</p>
