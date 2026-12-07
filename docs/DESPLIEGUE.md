@@ -1,6 +1,8 @@
 # Despliegue en el VPS
 
 > Dominio de producción: **asistencia.siggppt.com**. Si el servidor usa **cPanel/WHM** (Apache) en vez de Nginx, el `.htaccess` ya viene incluido en `frontend/public/` y reemplaza la sección 6.
+>
+> En **hosting compartido** (cPanel sin `mod_proxy`) el `.htaccess` no puede reenviar `/api` con `[P]`: lo pasa a `api-puente.php` (también en `frontend/public/`), que reenvía cada petición a `127.0.0.1:8080` con las cabeceras `Authorization`, `Origin` y las de consulta CORS (sin `Origin` el APK muestra "Sin conexión" al iniciar sesión). Requisitos: PHP con la extensión **cURL** activada y archivos con permiso **644** (`python empaquetar.py` ya arma el `frontend.zip` así; con 666 CloudLinux responde `500 Internal Server Error`).
 
 Guía para poner en producción el Sistema de Control de Asistencia (Spring Boot + Angular + MySQL).
 
