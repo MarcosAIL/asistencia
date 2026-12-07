@@ -108,9 +108,12 @@ Marca cada casilla al comprobarla.
 - [ ] El supervisor **no** entra a Usuarios del sistema, Roles, Permisos, Sedes ni Áreas.
 - [ ] El operario que escribe `/dashboard/reportes` en la barra termina en `/marcacion`.
 - [ ] La respuesta JSON de `/api/users` no incluye el campo `password`.
+- [ ] Crear o editar un usuario o un trabajador sin elegir rol no se puede: el formulario lo exige y el servidor responde "Debes elegir un rol para el usuario".
 
 ## C. Antes de producción
 - [ ] `npx ng build` sin errores y sin `localhost:8080` en `dist/`.
 - [ ] Variables de entorno configuradas según `docs/DESPLIEGUE.md`.
 - [ ] Sitio con HTTPS: sin HTTPS el navegador bloquea la cámara y el GPS.
 - [ ] Contraseña del admin cambiada tras el primer ingreso.
+- [ ] En hosting compartido (cPanel): `api-puente.php` está junto al `index.html`, el PHP tiene cURL activado y la web no da `500 Internal Server Error` (archivos con permiso 644).
+- [ ] El APK inicia sesión contra el dominio real sin mostrar "Sin conexión" (el puente reenvía `Origin` y devuelve las cabeceras CORS).

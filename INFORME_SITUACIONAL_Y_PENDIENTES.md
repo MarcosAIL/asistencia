@@ -1,4 +1,7 @@
 # Informe Situacional, Técnico y Cotejo de Requerimientos
+
+> **Documento histórico (octubre 2026).** Describe el estado del sistema antes de terminarlo; los porcentajes y pendientes ya no son vigentes. La documentación actual está en `docs/DESPLIEGUE.md`, `docs/CHECKLIST_PRUEBAS.md` y en la Documentación Técnica y el Manual de Usuario v2 (versión 2.1, 07/12/2026).
+
 ## Sistema de Control de Asistencia Hospitalaria
 
 - **Fecha:** Octubre 2026
