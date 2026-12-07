@@ -31,10 +31,19 @@ $autorizacion = $entrantes['authorization']
 $cabeceras = ['Expect:']; // evita el "100 Continue" en subidas
 if ($autorizacion !== '') $cabeceras[] = 'Authorization: ' . $autorizacion;
 // Origin y las cabeceras de consulta CORS: sin ellas el backend no responde los permisos que necesita el APK
-// (la app del celular corre en https://localhost y llama a este dominio)
-foreach (['accept' => 'Accept', 'accept-language' => 'Accept-Language', 'user-agent' => 'User-Agent',
-          'origin' => 'Origin', 'access-control-request-method' => 'Access-Control-Request-Method',
-          'access-control-request-headers' => 'Access-Control-Request-Headers'] as $k => $nombre) {
+// (la app del celular corre en https://localhost y llama a este dominio).
+// En cambio, la web de este mismo dominio NO es CORS: si se le pasara su Origin, el backend la rechazaría
+// ("Invalid CORS request") porque solo admite el origen del APK. Por eso solo se pasa un Origin ajeno.
+$origen = $entrantes['origin'] ?? '';
+$propio = 'https://' . ($_SERVER['HTTP_HOST'] ?? '');
+if ($origen !== '' && strcasecmp(rtrim($origen, '/'), $propio) !== 0) {
+    $cabeceras[] = 'Origin: ' . $origen;
+    foreach (['access-control-request-method' => 'Access-Control-Request-Method',
+              'access-control-request-headers' => 'Access-Control-Request-Headers'] as $k => $nombre) {
+        if (!empty($entrantes[$k])) $cabeceras[] = $nombre . ': ' . $entrantes[$k];
+    }
+}
+foreach (['accept' => 'Accept', 'accept-language' => 'Accept-Language', 'user-agent' => 'User-Agent'] as $k => $nombre) {
     if (!empty($entrantes[$k])) $cabeceras[] = $nombre . ': ' . $entrantes[$k];
 }
 // IP real del cliente (reemplaza, no agrega: nadie puede falsificarla) y protocolo
